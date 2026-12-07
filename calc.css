@@ -444,3 +444,9 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .mtx{display:block;margin-top:12px}
 .mtx span{display:block;margin-bottom:6px;font-size:13.5px;font-weight:700;color:var(--ink2)}
 .mtx input{width:100%;box-sizing:border-box;min-height:52px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line2);background:transparent;font-size:16px;color:var(--ink)}
+
+/* 금액 직접 수정 안내 */
+.rnotes p.rwarn{margin:0 0 8px;padding:12px 14px;border-radius:12px;border:2px solid var(--ink);background:var(--hivis);color:var(--hivis-ink);font-size:14.5px;line-height:1.5}
+.rnotes p.rwarn b{font-weight:800}
+.dwarn{margin:0 0 12px;padding:13px 15px;border-radius:12px;border:2px solid var(--ink);background:var(--hivis);color:var(--hivis-ink);font-size:14.5px;font-weight:800;line-height:1.5}
+.dwarn[hidden]{display:none}

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v12';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const APP_VERSION = 'v13';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;
@@ -223,7 +223,7 @@
     ob.hidden = !r.lines.length; ob.setAttribute('aria-pressed', String(editAmt)); ob.textContent = editAmt ? '수정 끝' : '금액 수정';
     $('#ovReset').hidden = !r.manual;
     $('#lines').classList.toggle('editing', editAmt);
-    $('#notes').innerHTML = (editAmt ? ['<p>줄마다 따로 고쳐요. 견인운임을 바꿔도 할증 금액은 따라 바뀌지 않으니, 필요하면 할증 줄도 고쳐 주세요. 칸을 비우면 자동 계산 금액으로 돌아가요.</p>'] : []).concat(r.manual ? ['<p class="man">직접 수정한 금액이 들어 있어요. 표준계산서·구난동의서에도 이 금액이 그대로 들어가요.</p>'] : []).concat(r.notes.map(n => `<p>${n}</p>`)).join('');
+    $('#notes').innerHTML = (editAmt || r.manual ? ['<p class="rwarn"><b>법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</b></p>'] : []).concat(editAmt ? ['<p>줄마다 따로 고쳐요. 견인운임을 바꿔도 할증 금액은 따라 바뀌지 않으니, 필요하면 할증 줄도 고쳐 주세요. 칸을 비우면 자동 계산 금액으로 돌아가요.</p>'] : []).concat(r.manual ? ['<p class="man">직접 수정한 금액이 들어 있어요. 표준계산서·구난동의서에도 이 금액이 그대로 들어가요.</p>'] : []).concat(r.notes.map(n => `<p>${n}</p>`)).join('');
     window.__calc = r;   // 테스트용
   }
 

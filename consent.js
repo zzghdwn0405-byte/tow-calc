@@ -218,7 +218,7 @@
 
   /* ── 화면 ── */
   let panel, cv, sign, rt = 0;
-  const paint = () => { U.fonts().then(loadSig).then(() => { if (cv) draw(cv); }); };
+  const paint = () => { const w = panel && $('#csEditWarn', panel); if (w) w.hidden = !A.result().manual; U.fonts().then(loadSig).then(() => { if (cv) draw(cv); }); };
   const repaint = () => { clearTimeout(rt); rt = setTimeout(paint, 120); };
 
   const FIELDS = [
@@ -237,6 +237,7 @@
     panel.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="csClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>구난동의서</h2></header>
       <div class="dbody">
+        <p class="dwarn" id="csEditWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
         <div class="dpv"><div class="pvbox"><canvas id="csCv" aria-label="구난동의서 미리보기"></canvas></div><button type="button" class="zoom" id="csZoom">크게 보기</button></div>
         <div class="dform">
           <p class="cs-warn" id="csWarn" hidden></p>

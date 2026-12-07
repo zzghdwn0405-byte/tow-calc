@@ -365,7 +365,9 @@
   /* ── 화면(전체 화면 패널) ── */
   let cv, panel, rt = 0, ready = null;
   const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
+  function warnSync() { const w = $('#docWarn', panel); if (w) w.hidden = !A.result().manual; }   // 금액을 직접 고쳤으면 안내를 눈에 띄게 보여 준다(양식 이미지에는 넣지 않는다)
   function paint() {
+    warnSync();
     fonts().then(() => { draw(cv); });
   }
   const repaint = () => { clearTimeout(rt); rt = setTimeout(paint, 120); };
@@ -388,6 +390,7 @@
     panel.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="docClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>표준계산서</h2></header>
       <div class="dbody">
+        <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
         <div class="dpv"><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div class="dform">
           <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
