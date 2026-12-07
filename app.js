@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v5';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const APP_VERSION = 'v6';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;
@@ -11,13 +11,14 @@
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, ferry: '', toll: '', other: ''
+    surcharge: {}, ferry: '', toll: '', other: '', ov: {}
   };
+  let editAmt = false;
   const fresh = () => JSON.parse(JSON.stringify({
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, ferry: '', toll: '', other: ''
+    surcharge: {}, ferry: '', toll: '', other: '', ov: {}
   }));
 
   const tierNo = () => (S.passenger ? 1 : S.tier);
@@ -58,7 +59,9 @@
     $('#extras').innerHTML = EXTRAS.map(e => toggleRow(e.k, e.label, e.sub,
       e.sub2 === 'hours' ? stepperHtml('craneHours', 1, '시간', '총 작업 시간 (기본 4시간 포함)')
         : e.sub2 === 'days' ? stepperHtml('storageDays', 1, '일', '보관 일수 (72시간 초과분, 24시간 = 1일)') : '')).join('');
-    $('#surs').innerHTML = F.SURCHARGES.map(s => toggleRow('s:' + s.id, s.label, s.desc)).join('');
+    const row = s => toggleRow('s:' + s.id, s.label, s.desc);
+    $('#surs').innerHTML = F.SURCHARGES.filter(s => !s.hazard).map(row).join('')
+      + `<details class="rare" id="rareSur"><summary>그 밖의 할증 <small>위험물·화약류·방사선</small><em id="rareCnt"></em></summary>${F.SURCHARGES.filter(s => s.hazard).map(row).join('')}</details>`;
     $$('#surs [data-price]').forEach(p => {
       const id = p.dataset.price.slice(2);
       p.textContent = '+' + F.SURCHARGES.find(s => s.id === id).rate + '%';
@@ -84,6 +87,22 @@
       storage: S.storage, storageDays: S.storageDays,
       surcharge: S.surcharge, ferry: S.ferry, toll: S.toll, other: S.other
     };
+  }
+
+  /* ── 금액 직접 수정 — 계산한 줄의 금액을 현장 합의 금액으로 바꾼다. 표준계산서·구난동의서에도 그대로 들어간다 ── */
+  function calcAll() {
+    const auto = F.calc(inputForCalc());
+    const have = {}; auto.lines.forEach(l => { have[l.key] = true; });
+    Object.keys(S.ov).forEach(k => { if (!have[k]) delete S.ov[k]; });   // 줄이 없어지면 수정값도 버린다
+    const r = Object.assign({}, auto);
+    r.lines = auto.lines.map(l => (S.ov[l.key] != null ? Object.assign({}, l, { amount: S.ov[l.key], manual: true, autoAmount: l.amount }) : l));
+    r.total = r.lines.reduce((s, l) => s + l.amount, 0);
+    r.manual = r.lines.some(l => l.manual);
+    return r;
+  }
+  // 차량·작업·거리처럼 계산의 바탕이 바뀌면 직접 수정한 금액은 맞지 않으므로 지운다
+  function baseChanged() {
+    if (Object.keys(S.ov).length) { S.ov = {}; toast('계산 조건이 바뀌어 직접 수정한 금액을 지웠습니다'); }
   }
 
   /* ── 화면 갱신 ── */
@@ -139,7 +158,10 @@
     });
 
     // 결과
-    const r = F.calc(inputForCalc());
+    const r = calcAll();
+    const rareOn = F.SURCHARGES.filter(s => s.hazard && sel[s.id]).length;
+    if (rareOn) $('#rareSur').open = true;
+    $('#rareCnt').textContent = rareOn ? rareOn + '개 선택' : '';
     $('#total').textContent = r.total.toLocaleString('ko-KR');
     const sub = $('#plateSub');
     if (r.need) { sub.textContent = r.need; sub.className = 'warn'; }
@@ -149,14 +171,24 @@
       const parts = [T.name];
       if (r.mode === 'return') parts.push('회차'); else if (km) parts.push(km + 'km');
       if (r.rateSum) parts.push('할증 +' + r.rateSum + '%');
+      if (r.manual) parts.push('금액 수정');
       sub.textContent = r.total ? parts.join(', ') : '';
       sub.className = '';
     }
-    $('#lines').innerHTML = r.lines.length
-      ? r.lines.map(l => `<div class="rl ${l.kind}"><div class="rr"><b>${l.label}</b><i class="lead"></i><span class="a">${won(l.amount)}</span></div>${l.sub ? `<small>${l.sub}</small>` : ''}</div>`).join('')
-        + `<div class="rl tot"><div class="rr"><b>합계</b><i class="lead"></i><span class="a">${won(r.total)}</span></div></div>`
+    const editingNow = editAmt && document.activeElement && document.activeElement.closest && document.activeElement.closest('#lines');
+    const mk = l => l.manual ? '<mark>수정</mark>' : '';
+    const viewRow = l => `<div class="rl ${l.kind}${l.manual ? ' man' : ''}"><div class="rr"><b>${l.label}${mk(l)}</b><i class="lead"></i><span class="a">${won(l.amount)}</span></div>${l.sub ? `<small>${l.sub}</small>` : ''}</div>`;
+    const editRow = l => `<div class="rl ${l.kind}${l.manual ? ' man' : ''}"><div class="rr"><b>${l.label}${mk(l)}</b><i class="lead"></i><label class="ov"><input data-ov="${l.key}" type="text" inputmode="numeric" value="${l.amount}" aria-label="${l.label} 금액"><u>원</u></label></div><small>${l.manual ? '자동 계산 ' + won(l.autoAmount) : (l.sub || '')}</small></div>`;
+    const totRow = `<div class="rl tot"><div class="rr"><b>합계</b><i class="lead"></i><span class="a">${won(r.total)}</span></div></div>`;
+    if (editingNow) { const t = $('#lines .rl.tot .a'); if (t) t.textContent = won(r.total); }
+    else $('#lines').innerHTML = r.lines.length
+      ? r.lines.map(editAmt ? editRow : viewRow).join('') + totRow
       : '<p class="rempty">거리를 넣으면 내역이 여기에 쌓입니다.</p>';
-    $('#notes').innerHTML = r.notes.map(n => `<p>${n}</p>`).join('');
+    const ob = $('#ovBtn');
+    ob.hidden = !r.lines.length; ob.setAttribute('aria-pressed', String(editAmt)); ob.textContent = editAmt ? '수정 끝' : '금액 수정';
+    $('#ovReset').hidden = !r.manual;
+    $('#lines').classList.toggle('editing', editAmt);
+    $('#notes').innerHTML = (editAmt ? ['<p>줄마다 따로 고쳐요. 견인운임을 바꿔도 할증 금액은 따라 바뀌지 않으니, 필요하면 할증 줄도 고쳐 주세요. 칸을 비우면 자동 계산 금액으로 돌아가요.</p>'] : []).concat(r.manual ? ['<p class="man">직접 수정한 금액이 들어 있어요. 표준계산서·구난동의서에도 이 금액이 그대로 들어가요.</p>'] : []).concat(r.notes.map(n => `<p>${n}</p>`)).join('');
     window.__calc = r;   // 테스트용
   }
 
@@ -165,11 +197,12 @@
     document.addEventListener('click', e => {
       const t = e.target.closest('button');
       if (!t) return;
-      if (t.dataset.vehicle) { S.passenger = t.dataset.vehicle === 'passenger'; update(); return; }
-      if (t.dataset.mode) { S.mode = t.dataset.mode; update(); return; }
-      if (t.dataset.tier) { S.tier = +t.dataset.tier; update(); return; }
-      if (t.dataset.km) { S.km = t.dataset.km; $('#km').value = S.km; update(); return; }
+      if (t.dataset.vehicle) { baseChanged(); S.passenger = t.dataset.vehicle === 'passenger'; update(); return; }
+      if (t.dataset.mode) { baseChanged(); S.mode = t.dataset.mode; update(); return; }
+      if (t.dataset.tier) { baseChanged(); S.tier = +t.dataset.tier; update(); return; }
+      if (t.dataset.km) { baseChanged(); S.km = t.dataset.km; $('#km').value = S.km; update(); return; }
       if (t.dataset.step) {
+        baseChanged();
         const n = Math.max(0, Math.min(9999, kmNum() + (+t.dataset.step)));
         S.km = n ? String(Math.round(n * 10) / 10) : '';
         $('#km').value = S.km; update(); return;
@@ -181,7 +214,7 @@
         update(); return;
       }
     });
-    $('#km').addEventListener('input', e => { S.km = cleanKm(e.target.value); e.target.value = S.km; update(); });
+    $('#km').addEventListener('input', e => { baseChanged(); S.km = cleanKm(e.target.value); e.target.value = S.km; update(); });
     $('#craneHours').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.craneHours = +v || 4; update2(); });
     $('#storageDays').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.storageDays = +v || 1; update2(); });
     $$('[data-real]').forEach(inp => inp.addEventListener('input', e => {
@@ -194,14 +227,31 @@
       else S[k] = e.target.checked;
       update();
     });
-    $('#resetBtn').addEventListener('click', () => {
-      Object.assign(S, fresh());
+    const rb = $('#resetBtn'); let rarm = 0;
+    rb.addEventListener('click', () => {
+      if (!rarm) {
+        rb.textContent = '한 번 더 누르면 처음부터'; rb.classList.add('armed');
+        rarm = setTimeout(() => { rarm = 0; rb.textContent = '처음부터 다시'; rb.classList.remove('armed'); }, 3000);
+        return;
+      }
+      clearTimeout(rarm); rarm = 0; rb.textContent = '처음부터 다시'; rb.classList.remove('armed');
+      Object.assign(S, fresh()); editAmt = false;
       $('#km').value = '';
       $$('[data-real]').forEach(i => { i.value = ''; });
       update();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       toast('처음 상태로 돌렸습니다');
     });
+    $('#ovBtn').addEventListener('click', () => { editAmt = !editAmt; update(); });
+    $('#ovReset').addEventListener('click', () => { S.ov = {}; update(); toast('자동 계산 금액으로 되돌렸습니다'); });
+    $('#lines').addEventListener('input', e => {
+      const inp = e.target.closest && e.target.closest('[data-ov]'); if (!inp) return;
+      const v = cleanInt(inp.value, 9); inp.value = v;
+      const auto = F.calc(inputForCalc()).lines.find(l => l.key === inp.dataset.ov);
+      if (v === '' || !auto || +v === auto.amount) delete S.ov[inp.dataset.ov]; else S.ov[inp.dataset.ov] = +v;
+      update();
+    });
+    $('#lines').addEventListener('focusout', e => { if (e.target.closest && e.target.closest('[data-ov]')) setTimeout(update, 0); });
     $('#themeBtn').addEventListener('click', () => {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
@@ -223,7 +273,7 @@
 
   /* ── 복사·공유 ── */
   function summaryText() {
-    const r = F.calc(inputForCalc());
+    const r = calcAll();
     const T = F.TIERS[r.tier - 1];
     const head = [`[견인비 견적] 구난형 특수자동차 요금표 (2020.10.1 시행) 기준`,
       `피견인차: ${r.passenger ? '승용·12인승 이하 승합' : '화물·기타'} (${T.name} ${T.range})`];
@@ -257,7 +307,7 @@
     clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1800);
   }
 
-  window.TowApp = { result: () => F.calc(inputForCalc()), state: S, km: kmNum, toast };
+  window.TowApp = { result: calcAll, state: S, km: kmNum, toast };
 
   /* ── 시작 ── */
   buildTiers(); buildChips(); buildLists(); bind(); update();
