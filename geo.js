@@ -100,11 +100,12 @@
 
   /* 입력칸 아래에 붙는 버튼 줄(표준계산서·구난동의서가 입력칸을 그릴 때 부른다) */
   function chips(k, id) {
-    if (!on() || (k !== 'from' && k !== 'to')) return '';
+    if (k !== 'from' && k !== 'to') return '';
+    const co = k === 'to' ? '<button type="button" class="geob" data-geo="co" data-for="' + id + '">우리 회사</button>' : '';   // 회사 주소는 직접 적어 둔 값이라 GPS 와 무관
+    if (!on()) return co ? '<div class="geor">' + co + '</div>' : '';
     return '<div class="geor">' +
       '<button type="button" class="geob" data-geo="loc" data-for="' + id + '">내 위치로 채우기</button>' +
-      '<button type="button" class="geob" data-geo="map" data-for="' + id + '" hidden>지도로 확인</button>' +
-      (k === 'to' ? '<button type="button" class="geob" data-geo="co" data-for="' + id + '">우리 회사</button>' : '') + '</div>';
+      '<button type="button" class="geob" data-geo="map" data-for="' + id + '" hidden>지도로 확인</button>' + co + '</div>';
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-geo]'); if (!b) return;
