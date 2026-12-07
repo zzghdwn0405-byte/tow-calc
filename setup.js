@@ -7,6 +7,10 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const KEY = 'tc.setup';
+  const KKEY = 'tc.kakaoKey';   // 구매자가 직접 넣은 카카오 JavaScript 키(이 폰에만 저장)
+  const storedKey = () => { try { return (localStorage.getItem(KKEY) || '').trim(); } catch (e) { return ''; } };
+  const krOn = () => B.geo === 'kr' && !!(String(B.kakaoKey || '').trim() || (B.geoKeyInput && storedKey()));
+  const needsKey = () => B.geo === 'kr' && !!B.geoKeyInput && !String(B.kakaoKey || '').trim();   // 판매본(구매자별 키)만: 키가 brand.js 에 없으면 사용자가 직접 넣는다
   const FIELDS = [
     ['sName', '상호 (회사 이름)', 'text', '필수'], ['sRep', '대표자', 'text', ''], ['sReg', '사업자번호', 'text', '000-00-00000'],
     ['sAddr', '사업장 소재지', 'text', ''], ['sBiz', '업태', 'text', ''], ['sItem', '종목', 'text', ''],
@@ -18,6 +22,8 @@
     '입력한 정보와 서류함의 서류(서명·연락처 포함)는 이 폰 안에만 저장되고 서버로 보내지 않아요. 폰의 데이터를 지우거나 앱을 삭제하면 같이 사라지니 필요한 서류는 따로 보관해 주세요.',
     (window.TC_BRAND && TC_BRAND.geo === 'osm')
       ? '「내 위치로 채우기」는 누를 때만 현재 좌표를 주소로 바꾸려고 지도 서비스(OpenStreetMap)로 보내요. 저장하지 않고, 넣어진 주소는 근처 주소이니 꼭 확인해 주세요.'
+      : krOn()
+      ? '「내 위치로 채우기」는 누를 때만 현재 좌표를 주소로 바꾸려고 지도 서비스(카카오 지도)로 보내요. 좌표를 저장하지 않고, 넣어진 주소는 근처 주소이니 화면에 같이 나오는 좌표·오차·지도로 꼭 확인해 주세요.'
       : '견인 출발지·도착지 주소는 사용자가 직접 적는 내용이에요. 이 앱은 폰의 위치(GPS)로 주소를 자동 입력하지 않고, 위치 정보를 읽지도 않아요.',
     '보험사 연락처 번호는 바뀔 수 있어요. 통화 전에 확인하시고, 다르면 직접 고쳐 주세요.',
     '계산 결과와 서류의 정확성·법적 효력은 제작자가 보증하지 않으며, 최종 청구와 서류 보관의 책임은 사용자에게 있어요.'
@@ -37,6 +43,10 @@
       <div class="dbody"><div class="dform">
         <p class="dnote" id="suNote">표준계산서 「공급자」 칸에 들어가는 우리 회사 정보예요. 한 번 적어 두면 이 폰에 저장돼서 다음부터 그대로 나와요. 안 적은 칸은 인쇄 후 손으로 쓰면 돼요.</p>
         <div class="dg open sufields"><div class="dfs">${FIELDS.map(f => `<label class="fld" for="su_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="su_${f[0]}" data-k="${f[0]}" type="${f[2]}"${f[2] === 'tel' ? ' inputmode="tel"' : ''} placeholder="${esc(f[3])}" autocomplete="off"></span></label>`).join('')}</div></div>
+        <div class="dg open" id="suKey" hidden><div class="dfs">
+          <label class="fld" for="su_kkey"><span class="fl">카카오 지도 키 (선택)</span><span class="fi"><input id="su_kkey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="JavaScript 키 32자리"></span></label>
+          <p class="hint">「내 위치로 채우기」를 쓰려면 본인 카카오디벨로퍼스 계정에서 만든 JavaScript 키를 넣고, 콘솔의 해당 키에 이 앱 주소를 등록해야 해요. 비워 두면 위치 기능은 꺼져 있어요.</p>
+        </div></div>
         <div id="suFirst" hidden>
           <h3 class="suh">쓰기 전에 읽어 주세요</h3>
           <ul class="sunote">${NOTICE.map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
@@ -56,6 +66,8 @@
     if (!su) buildSetup();
     first = !!isFirst;
     FIELDS.forEach(f => { $('#su_' + f[0], su).value = D.P[f[0]] || ''; });
+    $('#suKey', su).hidden = !needsKey();
+    if (needsKey()) $('#su_kkey', su).value = storedKey();
     $('#suFirst', su).hidden = !first;
     $('#suAgree', su).checked = false;
     $('#suT', su).textContent = first ? '처음 설정' : '회사 정보';
@@ -72,11 +84,18 @@
     const name = $('#su_sName', su).value.trim();
     if (first && !name) { toast('상호(회사 이름)를 적어 주세요'); $('#su_sName', su).focus(); return; }
     if (first && !$('#suAgree', su).checked) { toast('안내를 읽고 체크해 주세요'); return; }
+    let reload = false;
+    if (needsKey()) {
+      const k = $('#su_kkey', su).value.replace(/\s+/g, '');
+      if (k && !/^[0-9a-fA-F]{32}$/.test(k)) { toast('카카오 키는 영문·숫자 32자리예요. JavaScript 키가 맞는지 확인해 주세요'); $('#su_kkey', su).focus(); return; }
+      if (k !== storedKey()) { try { if (k) localStorage.setItem(KKEY, k); else localStorage.removeItem(KKEY); reload = true; } catch (e) {} }
+    }
     FIELDS.forEach(f => { D.P[f[0]] = $('#su_' + f[0], su).value.trim(); });
     D.save();
     setSetup({ at: new Date().toISOString(), agreed: first ? true : !!(getSetup() && getSetup().agreed) });
-    toast('저장했습니다');
+    toast(reload ? '저장했습니다 — 위치 설정을 적용하려고 앱을 다시 불러와요' : '저장했습니다');
     closeSu(false);
+    if (reload) setTimeout(() => location.reload(), 900);
   }
   const toast = m => { if (window.TowApp) TowApp.toast(m); };
   function hideSu() { su.hidden = true; document.documentElement.classList.remove('doc-open'); }
@@ -104,7 +123,7 @@
         <h3 class="suh">유의사항</h3>
         <ul class="sunote">${NOTICE.map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
         <h3 class="suh">출처와 글꼴</h3>
-        <ul class="sunote"><li>요금: 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행).</li>${(window.TC_BRAND && TC_BRAND.geo === 'osm') ? '<li>주소 변환: © OpenStreetMap contributors (Nominatim).</li>' : ''}<li>글꼴: Pretendard (SIL Open Font License 1.1, © Kil Hyung-jin · Adobe).</li></ul>
+        <ul class="sunote"><li>요금: 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행).</li>${(window.TC_BRAND && TC_BRAND.geo === 'osm') ? '<li>주소 변환: © OpenStreetMap contributors (Nominatim).</li>' : (krOn() ? '<li>주소 변환: 카카오 지도 API.</li>' : '')}<li>글꼴: Pretendard (SIL Open Font License 1.1, © Kil Hyung-jin · Adobe).</li></ul>
         <button type="button" class="btn ghost bxbtn" id="abLog">업데이트 내역 보기</button>
       </div></div>`;
     document.body.appendChild(ab);
