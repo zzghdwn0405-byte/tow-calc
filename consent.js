@@ -29,9 +29,9 @@
   /* ── 지금 계산기 값 / 서명 때 값 ── */
   function live() {
     const r = A.result();
-    return { total: r.total, need: r.need, km: A.km(), lines: r.lines.map(l => ({ label: l.label, sub: l.sub || '', amount: l.amount, kind: l.kind })) };
+    return { total: r.total, need: r.need, km: A.km(), manual: !!r.manual, lines: r.lines.map(l => ({ label: l.label, sub: l.sub || '', amount: l.amount, kind: l.kind })) };
   }
-  const fp = L => JSON.stringify([L.total, P.carNo, P.carName, P.from, P.via, P.to, C.custName, C.role]);
+  const fp = L => JSON.stringify([L.total, !!L.manual, P.carNo, P.carName, P.from, P.via, P.to, C.custName, C.role]);
   const signed = () => !!(C.sig && C.snap);
   const stale = () => signed() && C.snap.fp !== fp(live());
   const stamp = iso => {
@@ -141,7 +141,10 @@
       if (k < L.lines.length - 1) ln(122, HB + step * (k + 1) + 8, X1 - 30, HB + step * (k + 1) + 8, 1.4, '#ccc');
     });
     if (!L.lines.length) tx(L.need || '금액을 계산해 주세요', 122, HB + 40, { size: 30, w: 500, color: '#777' });
-    tx('※ 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1. 시행) 기준 · 실비(도선료·통행료 등)는 할증 없음', 874, B1 - 28, { size: 23, w: 400, align: 'center', color: '#555', maxW: 1500 });
+    tx(L.manual
+      ? '※ 기본 산출은 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1. 시행) 기준 · 일부 수정 항목은 현장 협의·증빙 기준 · 실비는 할증 없음'
+      : '※ 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1. 시행) 기준 · 실비(도선료·통행료 등)는 할증 없음',
+      874, B1 - 28, { size: 23, w: 400, align: 'center', color: '#555', maxW: 1500 });
 
     /* 동의 내용 */
     const G0 = B1 + 22, G1 = G0 + 330;
@@ -415,7 +418,7 @@
     if (miss.length) { A.toast(miss.join(', ') + '해 주세요'); return; }
     const L = live();
     C.custName = name;
-    C.snap = { total: L.total, km: L.km, lines: L.lines, fp: '' };
+    C.snap = { total: L.total, km: L.km, manual: !!L.manual, lines: L.lines, fp: '' };
     C.snap.fp = fp(L);
     C.sig = padPng(); C.signedAt = new Date().toISOString();
     save();
