@@ -226,7 +226,7 @@
     ['P', 'from', '출발지 (견인지)', 'text', ''], ['P', 'via', '경유지', 'text', ''], ['P', 'to', '최종 목적지 (도착지)', 'text', ''],
     ['P', 'towCarNo', '견인차 차량번호', 'text', ''], ['P', 'worker', '운송종사자(작업자)명', 'text', '']
   ];
-  const fieldHtml = f => `<label class="fld" for="cs_${f[1]}"><span class="fl">${f[2]}</span><span class="fi"><input id="cs_${f[1]}" data-cs="${f[1]}" type="${f[3]}"${f[4] ? ` placeholder="${f[4]}"` : ''} autocomplete="off"></span></label>`;
+  const fieldHtml = f => `<label class="fld" for="cs_${f[1]}"><span class="fl">${f[2]}</span><span class="fi"><input id="cs_${f[1]}" data-cs="${f[1]}" type="${f[3]}"${f[4] ? ` placeholder="${f[4]}"` : ''} autocomplete="off"></span></label>${window.TowGeo ? window.TowGeo.chips(f[1], 'cs_' + f[1]) : ''}`;
   const roleHtml = `<div class="fld"><span class="fl">고객 구분</span><div class="pick" data-role>${ROLES.map(r => `<button type="button" data-v="${r}" aria-pressed="false">${r}</button>`).join('')}</div></div>`;
   const nameHtml = `<label class="fld" for="cs_name"><span class="fl">고객 성명</span><span class="fi"><input id="cs_name" data-csname type="text" autocomplete="off" placeholder="고객이 직접 적어도 돼요"></span></label>`;
 

@@ -420,3 +420,10 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .hfoot button{min-height:54px;border:0;border-radius:14px;background:transparent;font-size:14.5px;font-weight:700;color:var(--ink2);text-decoration:underline;text-underline-offset:4px}
 .hfoot button:active{background:var(--line)}
 #suAct:not(.two){grid-template-columns:1fr}
+
+/* ── v9: 내 위치로 채우기 ── */
+.geor{display:flex;flex-wrap:wrap;gap:8px;margin:-2px 0 8px}
+.geob{min-height:48px;padding:0 16px;border:1.5px solid var(--ink);border-radius:999px;background:transparent;color:var(--ink);font-size:14.5px;font-weight:700}
+.geob:first-child{background:var(--ink);color:var(--ink-on)}
+.geob:disabled{opacity:.6}
+.geob:active{transform:scale(.98)}

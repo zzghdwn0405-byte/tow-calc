@@ -369,7 +369,8 @@
     const im = f.type === 'dec' ? ' inputmode="decimal"' : '';
     const unit = f.type === 'dec' ? `<u>${f.opt}</u>` : '';
     const ph = f.type !== 'dec' && f.opt ? ` placeholder="${f.opt}"` : '';
-    return `<label class="fld" for="${id}"><span class="fl">${f.label}</span><span class="fi"><input id="${id}" data-f="${f.k}" type="${t}"${im}${ph} autocomplete="off">${unit}</span></label>`;
+    const geo = window.TowGeo ? window.TowGeo.chips(f.k, id) : '';
+    return `<label class="fld" for="${id}"><span class="fl">${f.label}</span><span class="fi"><input id="${id}" data-f="${f.k}" type="${t}"${im}${ph} autocomplete="off">${unit}</span></label>${geo}`;
   }
   function build() {
     panel = document.createElement('section');
