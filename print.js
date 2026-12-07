@@ -41,7 +41,7 @@
   (function load() {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
-    if (!saved || typeof saved !== 'object') { P.sName = '경신공업사'; return; }
+    if (!saved || typeof saved !== 'object') { P.sName = (window.TC_BRAND && window.TC_BRAND.defaultCompany) || ''; return; }
     ALL.forEach(f => {
       const v = saved.v && saved.v[f.k] != null ? saved.v[f.k] : saved[f.k];   // 예전 형식(평면 객체)도 읽는다
       if (f.type === 'chk') { if (Array.isArray(v)) P[f.k] = v.filter(x => f.opt.indexOf(x) >= 0); }

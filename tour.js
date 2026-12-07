@@ -151,7 +151,7 @@
   function ask() {
     let seen = false;
     try { seen = !!localStorage.getItem(KEY); } catch (e) {}
-    if (seen || document.documentElement.classList.contains('wn-open')) return;
+    if (seen || document.querySelector('.tr-ask') || document.documentElement.classList.contains('wn-open') || document.documentElement.classList.contains('doc-open')) return;
     const a = document.createElement('div');
     a.className = 'tr-ask'; a.setAttribute('role', 'dialog'); a.setAttribute('aria-label', '사용법 안내');
     a.innerHTML = '<b>처음 쓰시나요?</b><span>입력칸을 하나씩 짚어 가며 1분 안에 알려 드려요.</span><div><button type="button" class="tr-go">사용법 보기</button><button type="button" class="tr-later">나중에</button></div>';
@@ -164,6 +164,6 @@
 
   const btn = $('#tourBtn');
   if (btn) btn.addEventListener('click', begin);
-  window.TowTour = { begin, end, steps: STEPS };
+  window.TowTour = { begin, end, ask, steps: STEPS };
   setTimeout(ask, 900);
 })();
