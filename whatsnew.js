@@ -26,7 +26,7 @@
     el.querySelector('#wn-h').textContent = title;
     el.querySelector('.wn-sub').textContent = sub || '';
     el.querySelector('.wn-sub').hidden = !sub;
-    el.querySelector('.wn-body').innerHTML = entries.map((e, i) => entryHtml(e, i < freshCount)).join('');
+    el.querySelector('.wn-body').innerHTML = entries.length ? entries.map((e, i) => entryHtml(e, i < freshCount)).join('') : '<p class="wn-empty">아직 업데이트 내역이 없어요. 새 버전이 나오면 여기에 쌓여요.</p>';
     el.querySelector('.wn-body').scrollTop = 0;
     lastFocus = document.activeElement;
     el.hidden = false;
