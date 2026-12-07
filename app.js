@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v3';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const APP_VERSION = 'v4';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;

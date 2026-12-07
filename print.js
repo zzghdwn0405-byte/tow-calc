@@ -470,7 +470,7 @@
     img.src = url;
   }
 
-  window.TowDoc = { open, draw, model, P };
+  window.TowDoc = { open, close, draw, model, P };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();

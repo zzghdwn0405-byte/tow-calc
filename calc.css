@@ -238,3 +238,26 @@ html.doc-open,html.doc-open body{overflow:hidden}
 
 .top h1 .verbtn{margin-left:6px;min-height:32px;padding:0 10px;border:1.5px solid var(--line2);border-radius:999px;background:transparent;font-size:12px;font-weight:700;color:var(--ink2);letter-spacing:0;vertical-align:2px}
 .top h1 .verbtn:active{background:var(--line)}
+
+/* ── 사용법 안내 ── */
+@media (max-width:420px){.top .tbtn:not(.sq){width:48px;padding:0}.top .tbtn:not(.sq) span{display:none}}
+html.tr-open,html.tr-open body{overflow:hidden}
+.tr{position:fixed;inset:0;z-index:100}
+.tr-hole{position:fixed;border-radius:16px;box-shadow:0 0 0 100vmax rgba(8,12,16,.68);outline:3px solid #F7C600;pointer-events:none;transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
+.tr-card{position:fixed;left:50%;transform:translateX(-50%);width:min(calc(100vw - 24px),440px);padding:16px 18px 6px;border-radius:18px;background:var(--sheet);color:var(--ink);box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.tr-n{font-size:12.5px;font-weight:800;color:var(--ink3);letter-spacing:.02em}
+.tr-card h3{margin:2px 0 6px;font-size:19px;font-weight:800;letter-spacing:-.04em}
+.tr-card p{margin:0 0 12px;font-size:15.5px;font-weight:500;line-height:1.55;color:var(--ink2)}
+.tr-b{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+.tr-b button{min-height:56px;border-radius:14px;border:2px solid var(--ink);background:transparent;color:var(--ink);font-size:16.5px;font-weight:800}
+.tr-b .tr-next{background:var(--ink);color:var(--ink-on)}
+.tr-b button:disabled{opacity:.3}
+.tr-x{display:block;width:100%;min-height:46px;margin-top:2px;border:0;background:transparent;font-size:14px;font-weight:700;color:var(--ink3)}
+.tr-ask{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:70;width:min(calc(100vw - 24px),440px);display:flex;flex-direction:column;gap:2px;padding:16px 18px;border-radius:18px;background:var(--ink);color:var(--ink-on);box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.tr-ask b{font-size:17px;font-weight:800}
+.tr-ask span{font-size:14.5px;font-weight:500;opacity:.85;margin-bottom:10px}
+.tr-ask div{display:grid;grid-template-columns:1.6fr 1fr;gap:8px}
+.tr-ask button{min-height:52px;border-radius:12px;border:0;font-size:16px;font-weight:800}
+.tr-ask .tr-go{background:#F7C600;color:#14191C}
+.tr-ask .tr-later{background:transparent;color:var(--ink-on);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
+:root[data-theme="dark"] .tr-ask .tr-later{box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3)}
