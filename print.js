@@ -421,11 +421,16 @@
         return;
       }
       clearTimeout(armed); armed = 0; clr.textContent = '이번 건 정보 지우기'; clr.classList.remove('armed');
-      ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
-      P.date = today(); save(); sync(); repaint();
-      (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });   // 구난동의서 등 같은 건의 다른 서류도 함께 비운다
+      clearCase();
       A.toast('이번 건 정보를 지웠습니다 (회사·견인차 정보는 그대로)');
     });
+  }
+  /* 이번 건 정보만 비운다(회사·견인차·작업자는 남김). 구난동의서 등 같은 건의 다른 서류도 함께 비운다 */
+  function clearCase() {
+    ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
+    P.date = today(); save();
+    if (panel) { sync(); repaint(); }
+    (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });
   }
   function sync() {
     $$('[data-f]', panel).forEach(inp => { if (document.activeElement !== inp) inp.value = P[inp.dataset.f] || ''; });
@@ -455,24 +460,27 @@
       if (kind === 'png') {
         const r = await deliver(await toBlob(cv, 'image/png'), name + '.png');
         if (r === 'saved') A.toast('스캔본 이미지를 저장했습니다');
+        if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
       } else {
         const jb = await toBlob(cv, 'image/jpeg', 0.92);
         const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), cv.width, cv.height);
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
+        if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
   async function doPrint() {
     await fonts(); draw(cv);
     const blob = await toBlob(cv, 'image/png');
+    if (window.TowBox) TowBox.saveBill(cv);
     const img = $('#printImg'), url = URL.createObjectURL(blob);
     img.onload = () => { setTimeout(() => window.print(), 50); };
     window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
     img.src = url;
   }
 
-  window.TowDoc = { open, close, draw, model, P, save, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { open, close, draw, model, P, save, clearCase, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();

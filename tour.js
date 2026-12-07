@@ -15,6 +15,7 @@
     { sel: '#secSur', t: '⑤ 할증 체크', d: '야간·휴일, 기상특보처럼 해당되는 것만 체크하세요. 노란 %가 붙는 할증률이에요.' },
     { sel: 'section[aria-labelledby="h-real"]', t: '⑥ 실비 적기', d: '도선료·통행료·기타는 금액을 직접 적어요. 실비에는 할증이 붙지 않아요.' },
     { sel: '#plate', top: true, t: '합계는 여기', d: '초록 판이 합계(부가세 포함)예요. 화면을 내려도 위에 따라와요.' },
+    { sel: '#homeBtn', top: true, t: '홈으로 가기', d: '계산 화면에서 왼쪽 위 「홈」을 누르면 처음 화면으로 돌아가요. 계산하던 내용은 그대로 남아 있어요.' },
     { sel: '#ovBtn', t: '금액 직접 수정', d: '현장에서 합의한 금액이 다르면 「금액 수정」을 눌러 줄마다 금액을 바로 고쳐요. 고친 줄에는 「수정」 표시가 붙고, 표준계산서·구난동의서에도 그 금액이 들어가요. 차량·작업·거리를 바꾸면 수정은 지워져요.' },
     { sel: '.ract', t: '내역 보내기', d: '「내역 복사」·「공유」는 글자로 보내요. 「처음부터 다시」는 두 번 눌러야 지워져서 실수로 지워지지 않아요.' },
     { sel: '#csBtn', t: '구난동의서 받기', d: '화면 아래에 늘 떠 있는 버튼이에요. 구난(운송)을 시작하기 전에 누르세요. 총 운임·요금을 고객에게 보여 주고, 두 가지 동의를 체크한 뒤 성명을 적고 손가락으로 서명하면 돼요. 끝나면 「스캔본 보내기」로 바로 보내요.' },
@@ -23,7 +24,10 @@
     { panel: true, open: ['g1', 'g2', 'g3'], sel: ['[data-g="g1"]', '[data-g="g2"]', '[data-g="g3"]'], t: '정보 적는 칸', d: '피견인차(견인일자·차명·차량번호·연락처), 견인 정보(보험사·접수번호·견인지·도착지·시각), 작업 내용을 적어요. 안 적은 칸은 인쇄한 뒤 손으로 쓰면 돼요.' },
     { panel: true, open: ['g4'], sel: '[data-g="g4"]', t: '회사 정보는 한 번만', d: '상호·대표자·사업자번호·주소·연락처·계좌번호를 한 번 적어 두면 저장돼서 다음부터 그대로 나와요.' },
     { panel: true, sel: '.dact', t: '보내기', d: '「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 「PDF」는 파일로 저장, 「인쇄」는 A5 한 장으로 뽑아요.' },
-    { panel: true, open: ['g4'], sel: '#docClear', t: '다음 건 시작', d: '적은 내용은 자동 저장돼요. 새 건은 이 버튼을 두 번 눌러 이번 건 정보를 지우세요. 회사 정보·견인차·작업자는 남아요.' }
+    { panel: true, open: ['g4'], sel: '#docClear', t: '다음 건 시작', d: '적은 내용은 자동 저장돼요. 새 건은 이 버튼을 두 번 눌러 이번 건 정보를 지우세요. 회사 정보·견인차·작업자는 남아요.' },
+    { view: 'home', sel: '#hBox', t: '내 서류함', d: '서명받은 구난동의서와 보낸 표준계산서가 이 폰에 자동으로 쌓여요. 차량번호나 이름으로 찾고, 다시 보내거나 인쇄하고, 계산서는 「입금 처리」로 입금 여부를 표시해요. 기간별 합계와 엑셀(CSV) 저장도 돼요.' },
+    { view: 'home', sel: '#hCt', t: '보험사 연락처', d: '삼성화재·현대해상 등 긴급출동 번호를 눌러서 바로 전화해요. 번호가 바뀌었으면 「고치기」로 직접 수정하거나 새로 추가하세요.' },
+    { view: 'home', sel: '#hCalc', t: '홈에서 시작', d: '앞으로는 앱을 열면 이 홈 화면이 나와요. 「견인비 계산하기」를 눌러 새 건을 시작하세요. 이어서 하던 건은 금액이 함께 보여요.' }
   ];
 
   let root = null, hole = null, card = null, steps = [], idx = 0, token = 0, openedPanel = false;
@@ -53,13 +57,19 @@
   const targetsOf = s => [].concat(s.sel).flatMap(q => $$(q)).filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
 
   async function prepare(s) {
+    const nav = window.TowNav;
     if (s.panel) {
+      if (nav && nav.view() !== 'calc' && !panelOpen()) { nav.go('calc'); await sleep(140); }
       if (!panelOpen()) { if (window.TowDoc) window.TowDoc.open(); openedPanel = true; await sleep(320); }
       (s.open || []).forEach(g => { const d = $('[data-g="' + g + '"]', panelEl()); if (d) d.open = true; });
       await sleep(60);
-    } else if (panelOpen()) {
-      if (window.TowDoc && window.TowDoc.close) window.TowDoc.close();
-      await sleep(260);
+    } else {
+      if (panelOpen()) {
+        if (window.TowDoc && window.TowDoc.close) window.TowDoc.close();
+        await sleep(260);
+      }
+      const want = s.view || 'calc';
+      if (nav && nav.view() !== want) { nav.go(want); await sleep(160); }   // 홈 ↔ 계산 화면
     }
   }
   function bring(els, s) {

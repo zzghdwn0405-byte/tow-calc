@@ -329,3 +329,77 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .rare summary::after{content:'';flex:none;width:10px;height:10px;margin-left:6px;border-right:2.5px solid var(--ink3);border-bottom:2.5px solid var(--ink3);transform:rotate(45deg) translateY(-3px);transition:transform .15s}
 .rare[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
 @media (min-width:780px){.receipt{max-height:calc(100vh - 176px - 90px)}}
+
+/* ── v7: 홈 화면 · 내 서류함 · 연락처 · 문자 ── */
+.top{position:relative}
+.top .tbtn#homeBtn{padding:0 10px 0 6px;margin-right:2px}
+.top h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:430px){
+  html[data-view="calc"] .top h1{display:none}
+  html[data-view="calc"] .top .tbtn#homeBtn{margin-right:auto}
+}
+.home{max-width:760px;margin:0 auto;padding:6px 0 calc(24px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.hbig{display:flex;align-items:center;gap:16px;width:100%;min-height:108px;padding:18px 20px;border:0;border-radius:20px;background:var(--sign);color:var(--sign-ink);text-align:left;box-shadow:0 10px 26px rgba(10,107,71,.28)}
+.hbig svg{flex:none;width:44px;height:44px}
+.hbig .ht{display:grid;gap:3px;min-width:0}
+.hbig b{font-size:24px;font-weight:800;letter-spacing:-.04em;line-height:1.2}
+.hbig small{font-size:14.5px;font-weight:500;color:var(--sign-dim);word-break:keep-all}
+.hbig:active{transform:scale(.99)}
+.hrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hbtn{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;min-height:128px;padding:16px;border:2px solid var(--ink);border-radius:18px;background:var(--sheet);color:var(--ink);text-align:left;box-shadow:var(--shadow)}
+.hbtn svg{width:34px;height:34px;margin-bottom:6px}
+.hbtn b{font-size:18px;font-weight:800;letter-spacing:-.04em;line-height:1.25}
+.hbtn small{font-size:13px;font-weight:500;color:var(--ink3);line-height:1.4;word-break:keep-all}
+.hbtn:active{transform:scale(.98);background:var(--wash)}
+#hCs,#hDoc{background:var(--ink);color:var(--ink-on)}
+#hCs small,#hDoc small{color:var(--ink-on);opacity:.8}
+#hDoc{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
+#hDoc small{color:var(--sign-dim);opacity:1}
+.hrecent{margin-top:6px}
+.hrh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.hrh h2{margin:0;font-size:17px;font-weight:800;letter-spacing:-.04em}
+.hmore{min-height:48px;padding:0 14px;border:0;background:transparent;font-size:14.5px;font-weight:700;color:var(--ink2);text-decoration:underline;text-underline-offset:3px}
+.hnew{margin-top:2px}
+@media (min-width:780px){.hbtn{min-height:150px}}
+
+.srch{padding:0 0 4px;border-top:0}
+.srch .fi{border-bottom:0;background:var(--sheet);border-radius:14px;padding:0 14px;box-shadow:var(--shadow)}
+.bxn{margin-left:auto;padding-right:8px;font-size:13.5px;font-weight:700;color:var(--ink3)}
+#bx .dbody,#ct .dbody{display:block}
+#bx .dform,#ct .dform{max-width:680px}
+.bxlist{display:grid;gap:8px;margin:8px 0 12px}
+.bxit{display:flex;align-items:center;gap:12px;width:100%;min-height:72px;padding:10px 14px;border:0;border-radius:16px;background:var(--sheet);color:var(--ink);text-align:left;box-shadow:var(--shadow)}
+.bxit:active{background:var(--wash)}
+.bxtag{flex:none;padding:3px 9px;border-radius:7px;font-size:12px;font-weight:800;background:var(--ink);color:var(--ink-on)}
+.bxtag.bill{background:var(--sign);color:var(--sign-ink)}
+.bxmain{flex:1;min-width:0;display:grid;gap:1px;font-size:16.5px;font-weight:600;letter-spacing:-.03em}
+.bxmain b{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bxmain small{font-size:12.5px;font-weight:500;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bxamt{flex:none;display:grid;justify-items:end;gap:2px;font-size:16.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.bxamt small{padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:800}
+.bxamt small.paid{background:var(--sign);color:var(--sign-ink)}
+.bxamt small.unpaid{background:var(--hivis);color:var(--hivis-ink)}
+.bxsum{margin:2px 0 6px;padding:12px 16px;border-radius:14px;background:var(--sheet);box-shadow:inset 0 0 0 2px var(--line2);font-size:14.5px;font-weight:500;line-height:1.7;color:var(--ink2)}
+.bxsum b{font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+.bxbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;min-height:60px;margin:0 0 10px}
+.bxbtn small{font-size:12.5px;font-weight:500;opacity:.8}
+#bxRange .dfs{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+#bxRange .fld{border-top:0}
+#bxRange input[type=date]{font-size:16px}
+
+.ctlist{display:grid;gap:8px;margin:0 0 12px}
+.ctrow{display:flex;align-items:center;gap:12px;min-height:72px;padding:10px 12px 10px 18px;border-radius:16px;background:var(--sheet);color:var(--ink);text-decoration:none;box-shadow:var(--shadow)}
+.ctrow:active{background:var(--wash)}
+.ctn{flex:1;min-width:0;display:grid;gap:1px}
+.ctn b{font-size:17.5px;font-weight:800;letter-spacing:-.04em}
+.ctn small{font-size:15px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}
+.ctcall{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:52px;padding:0 18px;border-radius:999px;background:var(--sign);color:var(--sign-ink);font-size:16px;font-weight:800}
+.ctcall svg{width:20px;height:20px}
+.cted{padding:4px 16px 8px;border-radius:16px;background:var(--sheet);box-shadow:var(--shadow)}
+.ctdel{display:block;width:100%;min-height:50px;margin:4px 0 6px;border:1.5px solid var(--line2);border-radius:12px;background:transparent;font-size:14.5px;font-weight:700;color:var(--ink2)}
+.ctdel.armed{background:var(--hivis);border-color:var(--hivis);color:var(--hivis-ink)}
+.ctedit{margin-left:auto;min-height:48px}
+.ctadd .btn{width:100%;margin:6px 0 4px}
+
+.btn.sms{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:60px}
+.btn.sms small{font-size:12.5px;font-weight:500;opacity:.75}

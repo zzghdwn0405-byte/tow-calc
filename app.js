@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v6';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const APP_VERSION = 'v7';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;
@@ -235,13 +235,11 @@
         return;
       }
       clearTimeout(rarm); rarm = 0; rb.textContent = '처음부터 다시'; rb.classList.remove('armed');
-      Object.assign(S, fresh()); editAmt = false;
-      $('#km').value = '';
-      $$('[data-real]').forEach(i => { i.value = ''; });
-      update();
+      resetAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       toast('처음 상태로 돌렸습니다');
     });
+    $('#smsBtn').addEventListener('click', sendSms);
     $('#ovBtn').addEventListener('click', () => { editAmt = !editAmt; update(); });
     $('#ovReset').addEventListener('click', () => { S.ov = {}; update(); toast('자동 계산 금액으로 되돌렸습니다'); });
     $('#lines').addEventListener('input', e => {
@@ -262,6 +260,23 @@
     $('#copyBtn').addEventListener('click', copyText);
     $('#shareBtn').addEventListener('click', shareText);
     window.addEventListener('scroll', () => { $('#plate').classList.toggle('small', window.scrollY > 90); }, { passive: true });
+  }
+  function resetAll() {
+    Object.assign(S, fresh()); editAmt = false;
+    $('#km').value = '';
+    $$('[data-real]').forEach(i => { i.value = ''; });
+    update();
+  }
+  /* 문자 보내기 — 휴대폰 문자 앱에 내역을 채워서 연다(받는 번호는 표준계산서 칸의 연락처). 글자만 가고 이미지는 안 간다 */
+  function smsHref() {
+    const D = window.TowDoc, ph = String((D && D.P && D.P.phone) || '').replace(/[^\d+]/g, '');
+    return 'sms:' + ph + '?body=' + encodeURIComponent(summaryText());
+  }
+  function sendSms() {
+    const r = calcAll();
+    if (!(r.total > 0)) { toast('먼저 금액을 계산해 주세요'); return; }
+    const a = document.createElement('a'); a.href = smsHref();
+    document.body.appendChild(a); a.click(); a.remove();
   }
   // 시간·일수 입력 중에는 입력칸 값을 덮어쓰지 않는다(지우고 다시 쓰는 중에 '4'로 돌아가는 걸 막음)
   function update2() {
@@ -307,7 +322,7 @@
     clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1800);
   }
 
-  window.TowApp = { result: calcAll, state: S, km: kmNum, toast };
+  window.TowApp = { result: calcAll, state: S, km: kmNum, toast, reset: resetAll, smsHref, summaryText };
 
   /* ── 시작 ── */
   buildTiers(); buildChips(); buildLists(); bind(); update();

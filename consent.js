@@ -244,7 +244,7 @@
           <button type="button" class="btn wide" id="csSignBtn">고객 서명 받기<small>금액을 보여 주고 폰에서 바로 서명</small></button>
           <details class="dg" open data-g="csinfo"><summary>차량·구난 정보</summary><p class="hint">표준계산서와 같이 저장돼요. 적은 내용은 자동 저장돼요.</p><div class="dfs">${FIELDS.map(fieldHtml).join('')}${roleHtml}${nameHtml}</div></details>
           <button type="button" class="dclear" id="csClear">이번 건 서명·정보 지우기</button>
-          <p class="dnote">운송사업자(상호·사업자번호·연락처)는 표준계산서 화면의 「공급자 (우리 회사)」에 적어 두면 여기에도 나와요. 서명한 뒤 금액·차량·목적지를 바꾸면 다시 서명을 받아야 해요. 서명은 이 폰에만 저장되고, 위 버튼을 누르거나 날이 바뀌면 지워져요.</p>
+          <p class="dnote">운송사업자(상호·사업자번호·연락처)는 표준계산서 화면의 「공급자 (우리 회사)」에 적어 두면 여기에도 나와요. 서명한 뒤 금액·차량·목적지를 바꾸면 다시 서명을 받아야 해요. 작업 중인 서명은 위 버튼을 누르거나 날이 바뀌면 지워지고, 서명을 받으면 완성된 동의서가 「내 서류함」에 저장돼요(지우는 것도 서류함에서).</p>
         </div>
       </div>
       <footer class="dact"><button type="button" class="btn" id="csShare">스캔본 보내기</button><button type="button" class="btn ghost" id="csPdf">PDF</button><button type="button" class="btn ghost" id="csPrint">인쇄</button></footer>`;
@@ -388,7 +388,11 @@
 
   function openSign() {
     const L = live();
-    if (L.need || !(L.total > 0)) { A.toast(L.need ? '먼저 계산기에서 ' + L.need : '먼저 계산기에서 금액을 계산해 주세요'); return; }
+    if (L.need || !(L.total > 0)) {
+      A.toast(L.need ? '먼저 계산기에서 ' + L.need : '먼저 계산기에서 금액을 계산해 주세요');
+      if (window.TowNav && TowNav.view() !== 'calc') { close(); setTimeout(() => TowNav.go('calc'), 350); }   // 홈에서 눌렀으면 계산 화면으로 보내 준다
+      return;
+    }
     sign.hidden = false;
     try { history.pushState({ cs: 2 }, ''); } catch (e) {}
     $('#csAmt', sign).textContent = num(L.total) + '원';
@@ -414,7 +418,11 @@
     C.snap.fp = fp(L);
     C.sig = padPng(); C.signedAt = new Date().toISOString();
     save();
-    loadSig().then(() => { closeSign(); sync(); status(); paint(); A.toast('서명을 받았습니다. 「스캔본 보내기」로 보내 주세요'); });
+    loadSig().then(() => {
+      closeSign(); sync(); status(); paint();
+      A.toast('서명을 받았습니다. 서류함에도 저장했어요');
+      if (window.TowBox) U.fonts().then(() => { const oc = document.createElement('canvas'); draw(oc); TowBox.saveConsent(oc); });
+    });
   }
 
   window.TowConsent = { open, close, draw, live, state: C };
