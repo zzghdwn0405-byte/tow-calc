@@ -452,4 +452,16 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .dwarn[hidden]{display:none}
 
 /* ── v16: 이미지로 보내기 ── */
-#imgSaveBtn{grid-column:1/-1}
+/* v17: 이미지 종류 고르는 아래 창 */
+.qsheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.qsheet[hidden]{display:none}
+.qback{position:absolute;inset:0;background:rgba(10,14,16,.55)}
+.qpanel{position:relative;width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--sheet);color:var(--ink);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.qh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.qh b{font-size:19px;font-weight:800;letter-spacing:-.03em}
+.qopt{border:2px solid var(--line2);border-radius:16px;padding:14px;margin-bottom:10px;background:var(--sheet)}
+.qopt.rc{border-color:var(--sign)}
+.qt b{display:block;font-size:17px;font-weight:800;letter-spacing:-.03em}
+.qt small{display:block;margin-top:2px;font-size:13.5px;font-weight:500;color:var(--ink3);line-height:1.5}
+.qb{display:grid;grid-template-columns:3fr 2fr;gap:8px;margin-top:12px}
+.qn{margin:4px 2px 0;font-size:12.5px;line-height:1.6;color:var(--ink3)}

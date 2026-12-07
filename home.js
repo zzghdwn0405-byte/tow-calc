@@ -65,7 +65,7 @@
     });
     window.addEventListener('popstate', () => {
       const s = history.state || {};
-      if (s.doc || s.cs || s.bx || s.ct || s.su) return;   // 서류 화면은 각자 닫는다
+      if (s.doc || s.cs || s.bx || s.ct || s.su || s.qs) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
       if (v !== cur) show(v);
     });

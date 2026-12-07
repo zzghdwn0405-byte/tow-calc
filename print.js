@@ -487,6 +487,19 @@
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
+  /* 계산 화면의 「이미지로 보내기」에서 부른다 — 표준계산서 패널을 열지 않고 같은 양식 이미지를 만든다 */
+  async function scan(share) {
+    if (!P.date) { P.date = today(); save(); }
+    await fonts();
+    const c = document.createElement('canvas'); draw(c);
+    const blob = await toBlob(c, 'image/png'), name = fileBase() + '.png';
+    let r = 'saved-manual';
+    if (share) r = await deliver(blob, name); else download(blob, name);
+    if (r === 'saved') A.toast('공유가 안 되는 기기라 스캔본 이미지로 저장했어요');
+    else if (r === 'saved-manual') A.toast('스캔본 이미지를 저장했어요');
+    if (r !== 'cancel' && window.TowBox) TowBox.saveBill(c);
+    return r;
+  }
   async function doPrint() {
     await fonts(); draw(cv);
     const blob = await toBlob(cv, 'image/png');
@@ -497,7 +510,7 @@
     img.src = url;
   }
 
-  window.TowDoc = { open, close, draw, model, P, save, clearCase, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { open, close, draw, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();

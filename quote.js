@@ -5,7 +5,7 @@
   'use strict';
   const A = window.TowApp, D = window.TowDoc;
   const $ = s => document.querySelector(s);
-  if (!A || !D || !D.util) { ['#imgBtn', '#imgSaveBtn'].forEach(s => { const b = $(s); if (b) b.hidden = true; }); return; }
+  if (!A || !D || !D.util) { ['#imgBtn'].forEach(s => { const b = $(s); if (b) b.hidden = true; }); return; }
   const U = D.util, FONT = U.FONT;
   const W = 1080, PAD = 40, CW = W - PAD * 2, IN = 56;      // 이미지 너비 · 바깥 여백 · 카드 너비 · 카드 안쪽 여백
   const C = { bg: '#E9ECE4', card: '#FFFFFF', head: '#0A6B47', ink: '#14191C', ink2: '#434B51', ink3: '#6A737A', line: '#D5D9D0', wash: '#F1F3EE' };
@@ -152,26 +152,67 @@
   }
 
   let busy = false;
-  async function run(share) {
+  async function receipt(share) {
+    const cv = draw(document.createElement('canvas'));
+    const blob = await U.toBlob(cv, 'image/png');
+    if (!blob) throw new Error('blob');
+    const name = fileName();
+    if (share) {
+      const r = await U.deliver(blob, name, '견인비 영수증');
+      if (r === 'saved') A.toast('공유가 안 되는 기기라 이미지로 저장했어요');
+    } else { save(blob, name); A.toast('영수증 이미지를 저장했어요'); }
+  }
+
+  /* ── 종류 고르는 아래 창: ① 견인비 영수증(고객 안내용) ② 표준계산서 스캔본(보험사 제출용) ── */
+  const closeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+  let sh = null;
+  function build() {
+    sh = document.createElement('div');
+    sh.id = 'qsheet'; sh.className = 'qsheet'; sh.hidden = true;
+    sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', '이미지로 보내기');
+    sh.innerHTML = `<div class="qback" data-q="close"></div><div class="qpanel">
+      <div class="qh"><b>어떤 이미지를 보낼까요?</b><button type="button" class="tbtn sq" data-q="close" aria-label="닫기">${closeSvg}</button></div>
+      <section class="qopt rc"><div class="qt"><b>견인비 영수증</b><small>고객 안내용 · 폰에서 한눈에 보기 좋은 카드</small></div>
+        <div class="qb"><button type="button" class="btn" data-q="receipt:share">보내기</button><button type="button" class="btn ghost" data-q="receipt:save">저장</button></div></section>
+      <section class="qopt"><div class="qt"><b>표준계산서 스캔본</b><small>보험사 제출용 · 기존 A5 표 양식 그대로</small></div>
+        <div class="qb"><button type="button" class="btn" data-q="scan:share">보내기</button><button type="button" class="btn ghost" data-q="scan:save">저장</button></div></section>
+      <p class="qn">「보내기」는 폰의 공유 창이 열려서 문자·카톡으로 바로 보낼 수 있어요. 공유가 안 되는 기기에서는 이미지 파일로 저장돼요.</p></div>`;
+    document.body.appendChild(sh);
+    sh.addEventListener('click', e => {
+      const b = e.target.closest('[data-q]'); if (!b) return;
+      const q = b.dataset.q;
+      if (q === 'close') { closeSheet(); return; }
+      const [kind, how] = q.split(':');
+      closeSheet();
+      go(kind, how === 'share');
+    });
+    sh.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+    window.addEventListener('popstate', () => { if (sh && !sh.hidden && !(history.state && history.state.qs)) sh.hidden = true; });
+  }
+  function openSheet() {
+    if (!(A.result().total > 0)) { A.toast('먼저 금액을 계산해 주세요'); return; }
+    if (!sh) build();
+    sh.hidden = false;
+    try { history.pushState({ v: 'calc', qs: 1 }, ''); } catch (e) {}
+    const f = sh.querySelector('[data-q="receipt:share"]'); if (f) f.focus();
+  }
+  function closeSheet() {
+    if (!sh || sh.hidden) return;
+    sh.hidden = true;
+    if (history.state && history.state.qs) history.back();
+  }
+  async function go(kind, share) {
     if (busy) return;
     if (!(A.result().total > 0)) { A.toast('먼저 금액을 계산해 주세요'); return; }
     busy = true;
     try {
       await U.fonts();
-      const cv = draw(document.createElement('canvas'));
-      const blob = await U.toBlob(cv, 'image/png');
-      if (!blob) throw new Error('blob');
-      const name = fileName();
-      if (share) {
-        const r = await U.deliver(blob, name, '견인비 영수증');
-        if (r === 'saved') A.toast('공유가 안 되는 기기라 이미지로 저장했어요');
-      } else { save(blob, name); A.toast('영수증 이미지를 저장했어요'); }
+      if (kind === 'scan') await D.scan(share); else await receipt(share);
     } catch (e) { A.toast('이미지를 만들지 못했어요. 다시 눌러 주세요'); }
     finally { busy = false; }
   }
-  const b1 = $('#imgBtn'), b2 = $('#imgSaveBtn');
-  if (b1) b1.addEventListener('click', () => run(true));
-  if (b2) b2.addEventListener('click', () => run(false));
+  const b1 = $('#imgBtn');
+  if (b1) b1.addEventListener('click', openSheet);
 
-  window.TowQuote = { draw, data, fileName };
+  window.TowQuote = { draw, data, fileName, receipt, openSheet, closeSheet };
 })();
