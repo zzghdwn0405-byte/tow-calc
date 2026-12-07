@@ -1,0 +1,278 @@
+/* 견인비 계산기 — 화면. 계산은 fee.js(TowFee)가 한다. */
+(function () {
+  'use strict';
+  const F = window.TowFee;
+  const APP_VERSION = 'v3';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const won = F.won;
+
+  const S = {
+    passenger: true, tier: 1, mode: 'tow', km: '',
+    lower: false, safety: false, flare: false, dolly: false,
+    crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
+    surcharge: {}, ferry: '', toll: '', other: ''
+  };
+  const fresh = () => JSON.parse(JSON.stringify({
+    passenger: true, tier: 1, mode: 'tow', km: '',
+    lower: false, safety: false, flare: false, dolly: false,
+    crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
+    surcharge: {}, ferry: '', toll: '', other: ''
+  }));
+
+  const tierNo = () => (S.passenger ? 1 : S.tier);
+  const I = () => tierNo() - 1;
+
+  /* 부대요금 줄 정의 — price() 는 지금 톤급의 금액을 보여 주기만 한다(계산은 fee.js) */
+  const EXTRAS = [
+    { k: 'lower',   label: '하체작업', sub: '작업 소요시간 무관', price: () => F.EXTRA.lower[I()] },
+    { k: 'safety',  label: '안전조치', sub: '후방 안전조치·잔존물 청소 (일괄)', price: () => F.EXTRA.safety[I()] },
+    { k: 'flare',   label: '불꽃신호기 사용', sub: '야간 고속도로·자동차전용도로 · 개수 무관', price: () => '+' + won(F.FLARE) },
+    { k: 'dolly',   label: '견인장비(돌리) 사용', sub: '돌리(Dolly) 사용', price: () => F.EXTRA.dolly[I()] },
+    { k: 'crane',   label: '구난장비 사용', sub: '크레인 등 · 기본 4시간', price: () => F.EXTRA.crane[I()], sub2: 'hours' },
+    { k: 'chem',    label: '화학물질 단독 구난 · 장비 손상', sub: '염산·황산·질산·페놀수지류 — 구난장비사용료 30%까지 가산 (구난장비 켠 경우)', price: () => '+' + won(F.round100(F.EXTRA.crane[I()] * 0.3)), needs: 'crane' },
+    { k: 'winch',   label: '윈치 사용', sub: '전도·전복·추락·도로이탈 구난에만 적용 (단순 위치이동 제외)', price: () => F.EXTRA.winch[I()] },
+    { k: 'storage', label: '보관', sub: '견인 후 72시간 초과분', price: () => won(F.EXTRA.storage[I()]) + '/일', sub2: 'days' }
+  ];
+
+  /* ── 화면 뼈대 만들기(한 번) ── */
+  function buildTiers() {
+    $('#tiers').innerHTML = F.TIERS.map(t => `<button type="button" class="tier" data-tier="${t.id}" aria-pressed="false"><b>${t.name}</b><span>${t.range}</span></button>`).join('');
+  }
+  function buildChips() {
+    $('#kmChips').innerHTML = [10, 20, 30, 50, 70, 100].map(v => `<button type="button" class="chip" data-km="${v}" aria-pressed="false">${v}km</button>`).join('');
+  }
+  function toggleRow(k, label, sub, extraHtml) {
+    return `<div class="tgrow" data-row="${k}">
+      <label class="tg"><input type="checkbox" data-t="${k}"><span class="tgt"><b>${label}</b><em>${sub}</em></span><span class="tgp" data-price="${k}"></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.8"/></svg></span></label>
+      ${extraHtml || ''}
+    </div>`;
+  }
+  const stepperHtml = (id, step, unit, label) => `<div class="sub" data-sub="${id}" hidden>
+      <span class="lbl">${label}</span>
+      <div class="dist"><button type="button" class="stp" data-hstep="${id}:-1" aria-label="줄이기">−</button>
+      <label class="num"><input id="${id}" type="text" inputmode="numeric" aria-label="${label}"><span>${unit}</span></label>
+      <button type="button" class="stp" data-hstep="${id}:1" aria-label="늘리기">+</button></div>
+      <p class="hint" data-hint="${id}"></p></div>`;
+  function buildLists() {
+    $('#extras').innerHTML = EXTRAS.map(e => toggleRow(e.k, e.label, e.sub,
+      e.sub2 === 'hours' ? stepperHtml('craneHours', 1, '시간', '총 작업 시간 (기본 4시간 포함)')
+        : e.sub2 === 'days' ? stepperHtml('storageDays', 1, '일', '보관 일수 (72시간 초과분, 24시간 = 1일)') : '')).join('');
+    $('#surs').innerHTML = F.SURCHARGES.map(s => toggleRow('s:' + s.id, s.label, s.desc)).join('');
+    $$('#surs [data-price]').forEach(p => {
+      const id = p.dataset.price.slice(2);
+      p.textContent = '+' + F.SURCHARGES.find(s => s.id === id).rate + '%';
+      p.classList.add('pct');
+    });
+  }
+
+  /* ── 입력 읽기 ── */
+  const cleanKm = v => {
+    v = String(v).replace(/[^\d.]/g, '');
+    const i = v.indexOf('.');
+    if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 1);
+    return v.slice(0, 7);
+  };
+  const cleanInt = (v, max) => String(v).replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, max || 9);
+  const kmNum = () => { const n = parseFloat(S.km); return isFinite(n) ? n : 0; };
+
+  function inputForCalc() {
+    return {
+      passenger: S.passenger, tier: S.tier, mode: S.mode, km: kmNum(),
+      lower: S.lower, safety: S.safety, flare: S.flare, dolly: S.dolly,
+      crane: S.crane, craneHours: S.craneHours, chem: S.crane && S.chem, winch: S.winch,
+      storage: S.storage, storageDays: S.storageDays,
+      surcharge: S.surcharge, ferry: S.ferry, toll: S.toll, other: S.other
+    };
+  }
+
+  /* ── 화면 갱신 ── */
+  function update() {
+    const tow = S.mode === 'tow';
+    $$('[data-vehicle]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vehicle === 'passenger') === S.passenger)));
+    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S.mode)));
+    $('#tiers').hidden = S.passenger;
+    $('#tierHint').hidden = S.passenger;
+    $$('[data-tier]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.tier === S.tier)));
+    ['secDist', 'secExtra', 'secSur'].forEach(id => { $('#' + id).hidden = !tow; });
+
+    // 거리
+    $$('[data-km]').forEach(b => b.setAttribute('aria-pressed', String(parseFloat(S.km) === +b.dataset.km)));
+    const di = F.distanceInfo(kmNum());
+    const hint = $('#kmHint');
+    if (!di) hint.innerHTML = '경로가 둘 이상이면 <b>최단거리</b>, 화주가 지정하면 지정 경로 기준입니다.';
+    else if (di.over) hint.innerHTML = `<b>100km 초과</b> — 100km 운임에 10km마다 <b>${won(F.OVER_PER_10KM[I()])}</b>씩 ${di.over}번 가산`;
+    else hint.innerHTML = `<b>${di.upto}km 까지</b> 구간 요금을 적용합니다 (10km 이하는 10km 구간, 그 위는 5km 단위로 올림).`;
+
+    // 부대요금·할증
+    const sel = S.surcharge;
+    const hazard = F.SURCHARGES.some(s => s.hazard && sel[s.id]);
+    EXTRAS.forEach(e => {
+      const row = $(`[data-row="${e.k}"]`);
+      const cb = $(`[data-t="${e.k}"]`);
+      const blocked = e.needs && !S[e.needs];
+      if (blocked && S[e.k]) S[e.k] = false;
+      cb.checked = !!S[e.k];
+      cb.disabled = !!blocked;
+      row.classList.toggle('on', !!S[e.k]);
+      row.classList.toggle('off', !!blocked);
+      const pv = e.price();
+      $(`[data-price="${e.k}"]`).textContent = typeof pv === 'number' ? won(pv) : pv;
+    });
+    $('[data-sub="craneHours"]').hidden = !S.crane;
+    $('[data-sub="storageDays"]').hidden = !S.storage;
+    $('#craneHours').value = S.craneHours;
+    $('#storageDays').value = S.storageDays;
+    $('[data-hint="craneHours"]').textContent = S.passenger
+      ? '승용·12인승 이하 승합은 기본 4시간만 인정 — 초과 사용료를 청구할 수 없습니다.'
+      : `기본 4시간 초과 시 1시간마다 ${won(F.EXTRA.craneOver[I()])}`;
+    $('[data-hint="storageDays"]').textContent = `1일 ${won(F.EXTRA.storage[I()])} · 최대 ${won(F.STORAGE_MAX)}`;
+    F.SURCHARGES.forEach(s => {
+      const row = $(`[data-row="s:${s.id}"]`);
+      const cb = $(`[data-t="s:${s.id}"]`);
+      const blocked = s.noWithHazard && hazard;
+      if (blocked && sel[s.id]) sel[s.id] = false;
+      cb.checked = !!sel[s.id];
+      cb.disabled = !!blocked;
+      row.classList.toggle('on', !!sel[s.id]);
+      row.classList.toggle('off', !!blocked);
+    });
+
+    // 결과
+    const r = F.calc(inputForCalc());
+    $('#total').textContent = r.total.toLocaleString('ko-KR');
+    const sub = $('#plateSub');
+    if (r.need) { sub.textContent = r.need; sub.className = 'warn'; }
+    else {
+      const T = F.TIERS[r.tier - 1];
+      const km = kmNum();
+      const parts = [T.name];
+      if (r.mode === 'return') parts.push('회차'); else if (km) parts.push(km + 'km');
+      if (r.rateSum) parts.push('할증 +' + r.rateSum + '%');
+      sub.textContent = r.total ? parts.join(', ') : '';
+      sub.className = '';
+    }
+    $('#lines').innerHTML = r.lines.length
+      ? r.lines.map(l => `<div class="rl ${l.kind}"><div class="rr"><b>${l.label}</b><i class="lead"></i><span class="a">${won(l.amount)}</span></div>${l.sub ? `<small>${l.sub}</small>` : ''}</div>`).join('')
+        + `<div class="rl tot"><div class="rr"><b>합계</b><i class="lead"></i><span class="a">${won(r.total)}</span></div></div>`
+      : '<p class="rempty">거리를 넣으면 내역이 여기에 쌓입니다.</p>';
+    $('#notes').innerHTML = r.notes.map(n => `<p>${n}</p>`).join('');
+    window.__calc = r;   // 테스트용
+  }
+
+  /* ── 이벤트 ── */
+  function bind() {
+    document.addEventListener('click', e => {
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.dataset.vehicle) { S.passenger = t.dataset.vehicle === 'passenger'; update(); return; }
+      if (t.dataset.mode) { S.mode = t.dataset.mode; update(); return; }
+      if (t.dataset.tier) { S.tier = +t.dataset.tier; update(); return; }
+      if (t.dataset.km) { S.km = t.dataset.km; $('#km').value = S.km; update(); return; }
+      if (t.dataset.step) {
+        const n = Math.max(0, Math.min(9999, kmNum() + (+t.dataset.step)));
+        S.km = n ? String(Math.round(n * 10) / 10) : '';
+        $('#km').value = S.km; update(); return;
+      }
+      if (t.dataset.hstep) {
+        const [id, d] = t.dataset.hstep.split(':');
+        if (id === 'craneHours') S.craneHours = Math.max(1, Math.min(240, (+S.craneHours || 4) + (+d)));
+        else S.storageDays = Math.max(1, Math.min(365, (+S.storageDays || 1) + (+d)));
+        update(); return;
+      }
+    });
+    $('#km').addEventListener('input', e => { S.km = cleanKm(e.target.value); e.target.value = S.km; update(); });
+    $('#craneHours').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.craneHours = +v || 4; update2(); });
+    $('#storageDays').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.storageDays = +v || 1; update2(); });
+    $$('[data-real]').forEach(inp => inp.addEventListener('input', e => {
+      S[inp.dataset.real] = cleanInt(e.target.value, 9); e.target.value = S[inp.dataset.real]; update();
+    }));
+    $('#form').addEventListener('change', e => {
+      const k = e.target && e.target.dataset && e.target.dataset.t;
+      if (!k) return;
+      if (k.indexOf('s:') === 0) S.surcharge[k.slice(2)] = e.target.checked;
+      else S[k] = e.target.checked;
+      update();
+    });
+    $('#resetBtn').addEventListener('click', () => {
+      Object.assign(S, fresh());
+      $('#km').value = '';
+      $$('[data-real]').forEach(i => { i.value = ''; });
+      update();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      toast('처음 상태로 돌렸습니다');
+    });
+    $('#themeBtn').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('tc.theme', next); } catch (e) {}
+      const m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.content = next === 'dark' ? '#0D1012' : '#EEF0EA';
+    });
+    $('#copyBtn').addEventListener('click', copyText);
+    $('#shareBtn').addEventListener('click', shareText);
+    window.addEventListener('scroll', () => { $('#plate').classList.toggle('small', window.scrollY > 90); }, { passive: true });
+  }
+  // 시간·일수 입력 중에는 입력칸 값을 덮어쓰지 않는다(지우고 다시 쓰는 중에 '4'로 돌아가는 걸 막음)
+  function update2() {
+    const keepC = $('#craneHours').value, keepS = $('#storageDays').value;
+    update();
+    if (document.activeElement === $('#craneHours')) $('#craneHours').value = keepC;
+    if (document.activeElement === $('#storageDays')) $('#storageDays').value = keepS;
+  }
+
+  /* ── 복사·공유 ── */
+  function summaryText() {
+    const r = F.calc(inputForCalc());
+    const T = F.TIERS[r.tier - 1];
+    const head = [`[견인비 견적] 구난형 특수자동차 요금표 (2020.10.1 시행) 기준`,
+      `피견인차: ${r.passenger ? '승용·12인승 이하 승합' : '화물·기타'} (${T.name} ${T.range})`];
+    if (r.mode === 'tow') head.push(`작업: 견인${kmNum() ? ` · ${kmNum()}km` : ''}`); else head.push('작업: 회차(하체작업 후 견인 안 함)');
+    const body = r.lines.map(l => `${l.label}${l.sub ? ` (${l.sub})` : ''}  ${won(l.amount)}`);
+    return [...head, '', ...body, '', `합계 ${won(r.total)} (부가세 포함)`, ...(r.notes.length ? ['', ...r.notes.map(n => '※ ' + n)] : [])].join('\n');
+  }
+  async function copyText() {
+    const text = summaryText();
+    try { await navigator.clipboard.writeText(text); toast('내역을 복사했습니다'); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (er) {}
+      ta.remove();
+      toast(ok ? '내역을 복사했습니다' : '복사하지 못했습니다');
+    }
+  }
+  async function shareText() {
+    const text = summaryText();
+    if (navigator.share) {
+      try { await navigator.share({ title: '견인비 견적', text }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    copyText();
+  }
+  let tt = 0;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  window.TowApp = { result: () => F.calc(inputForCalc()), state: S, km: kmNum, toast };
+
+  /* ── 시작 ── */
+  buildTiers(); buildChips(); buildLists(); bind(); update();
+  (function showVersion() {
+    $('#ver').textContent = APP_VERSION;
+    if (window.WhatsNew && window.APP_CHANGELOG) WhatsNew.init({ list: window.APP_CHANGELOG, version: APP_VERSION, key: 'tc.ver' });
+  })();
+
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    const hadCtl = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadCtl || reloaded) return;
+      reloaded = true; location.reload();
+    });
+    window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+  }
+})();

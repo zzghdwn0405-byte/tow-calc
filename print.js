@@ -1,0 +1,476 @@
+/* 표준계산서 — 「차량 견인·구난 운임 요금 표준계산서」 양식을 캔버스에 직접 그린다.
+   같은 그림으로 미리보기 · 이미지(스캔본) · PDF · 인쇄를 모두 만들기 때문에 어느 쪽으로 보내도 똑같이 나온다.
+   좌표는 양식 원본 스캔(1748×2480)에서 선 위치를 재서 옮긴 값이다. */
+(function () {
+  'use strict';
+  const A = window.TowApp, F = window.TowFee;
+  if (!A || !F) return;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const W = 2480, H = 3508, K = W / 1748;          // A4 @300dpi, 양식 기준 좌표 → 픽셀 배율
+  const FONT = "'Pretendard','Noto Sans CJK KR','Malgun Gothic',-apple-system,sans-serif";
+  const num = n => Number(n).toLocaleString('ko-KR');
+
+  /* ── 입력 항목 ── keep:true 는 이 폰에 저장해 두고 다음에도 쓴다 */
+  const GROUPS = [
+    { id: 'g1', title: '피견인차', open: true, f: [
+      ['date', '견인일자', 'date'], ['carName', '차명', 'text', '예) 그랜저'], ['carNo', '차량번호', 'text', '예) 12가3456'],
+      ['phone', '연락처', 'tel'], ['weight', '차량중량 (공차상태)', 'dec', 't']] },
+    { id: 'g2', title: '견인 정보', f: [
+      ['insurer', '보험사', 'text'], ['claimNo', '접수번호', 'text'],
+      ['towCarNo', '견인차 차량번호', 'text', '', true], ['worker', '작업자(운송종사자)명', 'text', '', true],
+      ['from', '견인지', 'text'], ['via', '경유지', 'text'], ['to', '도착지', 'text'],
+      ['startDT', '견인 시작 일시', 'dt'], ['endDT', '견인 도착 일시', 'dt']] },
+    { id: 'g3', title: '작업 내용', f: [
+      ['lowerWork', '하체작업 내용', 'text'], ['safetyNote', '안전조치 내용', 'text', '비우면 자동으로 적어요'],
+      ['craneState', '구난 상태', 'sel', ['전복', '전도', '추락']],
+      ['winchNote', '윈치 작업 내용', 'text'],
+      ['dolly', '돌리 적용 기준', 'chk', ['4륜', '전륜', '후륜', '전자브레이크']],
+      ['storeIn', '보관 입고 일시', 'dt']] },
+    { id: 'g4', title: '공급자 (우리 회사)', hint: '한 번 적어 두면 이 폰에 저장돼서 다음에도 그대로 나와요.', f: [
+      ['sName', '상호', 'text', '', true], ['sRep', '대표자', 'text', '', true], ['sReg', '등록번호', 'text', '000-00-00000', true],
+      ['sAddr', '사업장 소재지', 'text', '', true], ['sBiz', '업태', 'text', '', true], ['sItem', '종목', 'text', '', true],
+      ['sTel', '연락처', 'tel', '', true], ['account', '계좌번호 (은행 포함)', 'text', '', true]] }
+  ];
+  const ALL = GROUPS.flatMap(g => g.f.map(a => ({ k: a[0], label: a[1], type: a[2], opt: a[3], keep: !!a[4] })));
+  const P = {};
+  ALL.forEach(f => { P[f.k] = f.type === 'chk' ? [] : ''; });
+  const LS = 'tc.doc';
+  const today = () => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
+  /* 적어 둔 것은 전부 이 폰에 저장한다. 견인일자만은 저장한 날이 지났으면 오늘로 돌린다(옛 날짜가 그대로 찍히는 걸 막음). */
+  (function load() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) {}
+    if (!saved || typeof saved !== 'object') { P.sName = '경신공업사'; return; }
+    ALL.forEach(f => {
+      const v = saved.v && saved.v[f.k] != null ? saved.v[f.k] : saved[f.k];   // 예전 형식(평면 객체)도 읽는다
+      if (f.type === 'chk') { if (Array.isArray(v)) P[f.k] = v.filter(x => f.opt.indexOf(x) >= 0); }
+      else if (typeof v === 'string') P[f.k] = v;
+    });
+    if (saved.day !== today()) P.date = '';
+  })();
+  const save = () => {
+    try { localStorage.setItem(LS, JSON.stringify({ day: today(), v: P })); } catch (e) {}
+  };
+
+  /* ── 계산 결과를 양식 칸에 나눠 담기 ── */
+  function model() {
+    const r = A.result(), S = A.state, i = r.tier - 1;
+    const L = {}; r.lines.forEach(l => { L[l.key] = l; });
+    const amt = k => (L[k] ? L[k].amount : 0);
+    let fare = amt('fare'), lower = amt('lower');
+    const ret = !!L.return;
+    if (ret) { lower = F.EXTRA.lower[i]; fare = L.return.amount - lower; }   // 회차비 = 하체작업비 + 10km 운임의 50%
+    const flare = amt('flare');
+    const safety = amt('safety') + flare;
+    const sur = r.lines.filter(l => l.kind === 'surcharge');
+    const surAmt = sur.reduce((s, l) => s + l.amount, 0);
+    const crane = amt('crane') + amt('craneOver') + amt('chem');
+    const winch = amt('winch'), dolly = amt('dolly'), storage = amt('storage');
+    const sub1 = fare + lower + safety + surAmt, sub2 = crane + winch + dolly + storage;
+    const real = r.lines.filter(l => l.kind === 'real');
+    const realSum = real.reduce((s, l) => s + l.amount, 0);
+    return {
+      r, ret, tierName: F.TIERS[i].name, km: A.km(), fare, lower, safety, flare, hasSafety: !!L.safety, surAmt,
+      surNames: sur.map(l => l.label.replace('할증 · ', '') + '(' + l.sub.split('%')[0] + '%)'),
+      rateSum: r.rateSum, crane, hasCrane: !!L.crane, winch, dolly, storage, sub1, sub2, real, realSum,
+      claim: sub1 + sub2, craneHours: S.craneHours, storageDays: S.storageDays, hasStorage: !!L.storage,
+      has: { lower: !!L.lower || ret, winch: !!L.winch, dolly: !!L.dolly }
+    };
+  }
+
+  /* ── 그리기 ── */
+  function draw(cv) {
+    const P_ = P, M = model();
+    const c = cv.getContext('2d');
+    cv.width = W; cv.height = H;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    c.setTransform(K, 0, 0, K, 0, -22 * K);   // 위로 조금 올려 아래 여백(프린터 비인쇄 영역)을 확보
+    c.strokeStyle = '#111'; c.lineCap = 'butt';
+
+    const ln = (x1, y1, x2, y2, w) => { c.lineWidth = w || 3; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+    const tx = (s, x, y, o) => {
+      if (s === '' || s == null) return 0;
+      o = o || {};
+      let sz = o.size || 32; const wt = o.w || 400;
+      c.font = wt + ' ' + sz + 'px ' + FONT;
+      if (o.maxW) while (c.measureText(s).width > o.maxW && sz > 15) { sz -= 1; c.font = wt + ' ' + sz + 'px ' + FONT; }
+      c.fillStyle = o.color || '#111'; c.textBaseline = 'middle'; c.textAlign = o.align || 'left';
+      c.fillText(s, x, y);
+      return c.measureText(s).width;
+    };
+    const lab = (s, x, y, size) => tx(s, x, y, { size: size || 33, w: 400, color: '#222' });
+    const val = (s, x1, x2, y, size) => tx(s, x1 + 8, y, { size: size || 35, w: 700, maxW: x2 - x1 - 14, color: '#000' });
+    const circ = (x, y, on) => {
+      c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke();
+      if (on) { c.beginPath(); c.arc(x, y, 6.4, 0, 7); c.fillStyle = '#111'; c.fill(); }
+    };
+    const vlab = (s, cx, y0, y1, size) => {
+      const ch = Array.from(s), st = (y1 - y0) / ch.length;
+      ch.forEach((t, k) => tx(t, cx, y0 + st * (k + .5), { size: size || 36, w: 500, align: 'center' }));
+    };
+    // 괄호 목록 [전복, 전도, 추락] — 고른 것에는 타원을 두른다
+    const opts = (x, y, list, chosen) => {
+      c.font = '400 33px ' + FONT; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillStyle = '#222';
+      let cx = x; c.fillText('[', cx, y); cx += c.measureText('[').width + 10;
+      list.forEach((o, k) => {
+        const w = c.measureText(o).width;
+        c.fillText(o, cx, y);
+        if (chosen.indexOf(o) >= 0) { c.lineWidth = 3; c.strokeStyle = '#000'; c.beginPath(); c.ellipse(cx + w / 2, y, w / 2 + 9, 24, 0, 0, 7); c.stroke(); c.strokeStyle = '#111'; }
+        cx += w;
+        if (k < list.length - 1) { cx += 8; c.fillText(',', cx, y); cx += c.measureText(',').width + 16; }
+      });
+      c.fillText(']', cx + 8, y);
+    };
+    const dtp = s => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(s || ''); return m ? { y: m[1], m: String(+m[2]), d: String(+m[3]), h: m[4] != null ? String(+m[4]) : '', mi: m[5] != null ? m[5] : '' } : null; };
+    const X0 = 95.5, X1 = 1652.5;
+
+    /* 제목 */
+    c.lineWidth = 4; c.strokeRect(X0, 95.5, X1 - X0, 127);
+    tx('차량 견인·구난 운임 요금 표준계산서', 874, 160, { size: 58, w: 800, align: 'center' });
+    lab('보험사 :', 106, 277, 35); ln(284, 291, 595, 291, 2); val(P_.insurer, 284, 595, 280);
+    lab('접수번호 :', 925, 277, 35); ln(1116, 291, 1568, 291, 2); val(P_.claimNo, 1116, 1568, 280);
+
+    /* 피견인차 | 공급자 */
+    const uT = 308.5, uB = 780, uM = 1016;
+    c.lineWidth = 4; c.strokeRect(X0, uT, X1 - X0, uB - uT);
+    ln(X0, uB, X1, uB, 7);
+    ln(uM, uT, uM, uB, 6);
+    ln(177.5, uT, 177.5, uB, 3);
+    ln(1098.5, uT, 1098.5, uB, 3);
+    const lh = (uB - uT) / 4, rh = (uB - uT) / 5;
+    for (let k = 1; k < 4; k++) ln(177.5, uT + lh * k, uM, uT + lh * k, 3);
+    for (let k = 1; k < 5; k++) ln(1098.5, uT + rh * k, X1, uT + rh * k, 3);
+    ln(1390, uT + rh, 1390, uT + rh * 2, 3);
+    ln(1479, uT + rh * 3, 1479, uT + rh * 4, 3);
+    vlab('피견인차', 136, uT, uB, 38);
+    vlab('공급자', 1058, uT, uB, 38);
+    const dateTxt = (() => { const d = dtp(P_.date); return d ? d.y + '. ' + d.m + '. ' + d.d + '.' : ''; })();
+    const leftRows = [['견인일자 :', dateTxt], ['차 명 :', P_.carName], ['차량번호 :', P_.carNo], ['연 락 처 :', P_.phone]];
+    leftRows.forEach((rw, k) => {
+      const mid = uT + lh * (k + .5);
+      const w = lab(rw[0], 202, mid - 4, 34);
+      const ux = 202 + w + 14;
+      ln(ux, mid + 18, 997, mid + 18, 2);
+      val(rw[1], ux, 997, mid - 3, 38);
+    });
+    const cell = (x1, x2, row, label, value, stacked) => {
+      const mid = uT + rh * (row + .5);
+      if (stacked) { lab(label, x1 + 16, mid - 22, 29); val(value, x1 + 8, x2 - 4, mid + 17, 31); return; }   // 좁은 칸은 라벨 아래에 쓴다
+      const w = lab(label, x1 + 16, mid, 29);
+      val(value, x1 + 16 + w + 4, x2 - 4, mid, 31);
+    };
+    cell(1098.5, X1, 0, '등록번호', P_.sReg);
+    cell(1098.5, 1390, 1, '상 호', P_.sName); cell(1390, X1, 1, '대표자', P_.sRep, true);
+    cell(1098.5, X1, 2, '사업장소재지', P_.sAddr);
+    cell(1098.5, 1479, 3, '업 태', P_.sBiz); cell(1479, X1, 3, '종 목', P_.sItem, true);
+    cell(1098.5, X1, 4, '연 락 처', P_.sTel);
+
+    /* 견인차 */
+    const tT = uB, tB = 1039;
+    c.lineWidth = 4; c.beginPath(); c.moveTo(X0, tT); c.lineTo(X0, tB); c.moveTo(X1, tT); c.lineTo(X1, tB); c.stroke();
+    ln(177.5, tT, 177.5, tB, 3);
+    vlab('견인차', 136, tT, tB, 38);
+    const ty = [828, 889, 946, 1003];
+    const item = (x, y, label, on) => { circ(x, y, on); return lab(label, x + 23, y, 33); };
+    const blank = (x1, x2, y, v) => { ln(x1, y + 17, x2, y + 17, 2); val(v, x1, x2, y + 2, 34); };
+    item(216, ty[0], '차량번호 :', !!P_.towCarNo); blank(428, 784, ty[0], P_.towCarNo);
+    item(822, ty[0], '작업자(운송종사자)명 :', !!P_.worker); blank(1282, 1638, ty[0], P_.worker);
+    item(217, ty[1], '견인지 :', !!P_.from); blank(346, 655, ty[1], P_.from);
+    item(685, ty[1], '경유지 :', !!P_.via); blank(816, 997, ty[1], P_.via);
+    item(1030, ty[1], '도착지 :', !!P_.to); blank(1164, 1638, ty[1], P_.to);
+    [['견인시작일시 :', P_.startDT, 2], ['견인도착일시 :', P_.endDT, 3]].forEach(a => {
+      const y = ty[a[2]], d = dtp(a[1]);
+      item(217, y, a[0], !!d);
+      const segs = [[446, 512, '년', d && d.y], [559, 608, '월', d && d.m], [657, 706, '일', d && d.d], [755, 803, '시', d && d.h], [852, 901, '분', d && d.mi]];
+      segs.forEach(s => {
+        ln(s[0], y + 17, s[1], y + 17, 2);
+        if (s[3]) tx(s[3], (s[0] + s[1]) / 2, y + 2, { size: 33, w: 700, align: 'center', color: '#000' });
+        tx(s[2], s[1] + 8, y, { size: 33, w: 400, color: '#222' });
+      });
+    });
+
+    /* 산출내역 표 */
+    const cx = [95.5, 177.5, 472.5, 1370.5, X1];
+    const yr = { h: [1039, 1110.5], fare: [1110.5, 1252.5], lower: [1252.5, 1346.5], safety: [1346.5, 1441.5], sur: [1441.5, 1553.5], s1: [1553.5, 1624.5],
+      crane: [1624.5, 1760.5], winch: [1760.5, 1878.5], dolly: [1878.5, 1990.5], store: [1990.5, 2120.5], s2: [2120.5, 2191.5], tot: [2191.5, 2289.5] };
+    const extraRow = M.realSum > 0 ? 62 : 0;
+    const tBot = yr.tot[1] + extraRow;
+    if (extraRow) yr.real = [yr.tot[1], tBot];
+    c.lineWidth = 4; c.strokeRect(X0, tB, X1 - X0, tBot - tB);
+    ln(X0, tB, X1, tB, 7);
+    const hl = [yr.h[1], yr.fare[1], yr.lower[1], yr.safety[1], yr.sur[1], yr.s1[1], yr.crane[1], yr.winch[1], yr.dolly[1], yr.store[1], yr.s2[1], yr.tot[1]];
+    hl.forEach((y, k) => {
+      const inGroup1 = k >= 1 && k <= 3, inGroup2 = k >= 6 && k <= 8;   // 같은 묶음 안에서는 맨 왼쪽 칸을 이어 둔다
+      ln(inGroup1 || inGroup2 ? cx[1] : cx[0], y, X1, y, k === 0 ? 4 : 3);
+    });
+    ln(cx[1], yr.fare[0], cx[1], yr.s2[1], 3);          // 구분 | 항목명 (머리줄 제외)
+    ln(cx[1], yr.s2[1], cx[1], tBot, 3);
+    [2, 3].forEach(k => ln(cx[k], tB, cx[k], tBot, 3));
+    tx('구분', 128, (yr.h[0] + yr.h[1]) / 2 + 1, { size: 37, w: 800 });
+    tx('산출내역', (cx[2] + cx[3]) / 2, (yr.h[0] + yr.h[1]) / 2 + 1, { size: 37, w: 800, align: 'center' });
+    tx('금액', (cx[3] + cx[4]) / 2, (yr.h[0] + yr.h[1]) / 2 + 1, { size: 37, w: 800, align: 'center' });
+    vlab('할증적용', 136, yr.fare[0], yr.sur[1], 34);
+    vlab('할증미적용', 136, yr.crane[0], yr.store[1], 34);
+
+    const mid = k => (yr[k][0] + yr[k][1]) / 2;
+    const name = (k, t, sub) => {
+      if (sub) { tx(t, 325, mid(k) - 14, { size: 37, w: 800, align: 'center', maxW: 270 }); tx(sub, 325, mid(k) + 22, { size: 27, w: 400, align: 'center', color: '#222', maxW: 270 }); }
+      else tx(t, 325, mid(k), { size: 37, w: 800, align: 'center', maxW: 270 });
+    };
+    const money = (k, v, bold) => { if (v) tx(num(v), cx[4] - 22, mid(k) + 1, { size: bold ? 42 : 39, w: 800, align: 'right', color: '#000' }); };
+    const OX = 506, TX = 530, RX = cx[3] - 24;
+    const lineAt = (y, label, on, after) => { circ(OX, y, on); const w = lab(label, TX, y, 33); if (after) after(TX + w, y); };
+    const fillIn = (x, y, v, minW, tail) => {   // 밑줄 + 값
+      const w = Math.max(minW, 0);
+      ln(x + 6, y + 17, x + 6 + w, y + 17, 2);
+      if (v) tx(v, x + 6 + w / 2, y + 1, { size: 33, w: 700, align: 'center', maxW: w - 6, color: '#000' });
+      return x + 6 + w;
+    };
+    const textLine = (y, label, v, on) => {
+      lineAt(y, label, on, (x, yy) => { ln(x + 8, yy + 17, RX, yy + 17, 2); val(v, x + 8, RX, yy + 1, 33); });
+    };
+
+    // 견인운임
+    name('fare', '견인운임');
+    {
+      const ya = yr.fare[0] + 50, yb = yr.fare[0] + 108;
+      const wt = String(P.weight || '').replace(/[^\d.]/g, '');
+      circ(OX, ya, !!wt || M.fare > 0);
+      let x = TX + lab('피견인차 차량중량(공차상태) :', TX, ya, 31);
+      x = fillIn(x + 8, ya, wt, 120); x += 8 + lab('t', x + 8, ya, 31) + 12;
+      x += lab('(구간 :', x + 8, ya, 31) + 12;
+      x = fillIn(x + 8, ya, M.r.need && !M.ret ? '' : M.tierName, 105);
+      lab(')', x + 6, ya, 31);
+      if (M.ret) { circ(OX, yb, true); tx('회차 (견인 없음) — 10km 운임의 50%', TX, yb, { size: 31, w: 700, maxW: RX - TX }); }
+      else {
+        circ(OX, yb, M.km > 0);
+        let x2 = TX + lab('견인거리 :', TX, yb, 31) + 8;
+        x2 = fillIn(x2 + 8, yb, M.km > 0 ? String(M.km) : '', 250); lab('km', x2 + 8, yb, 31);
+      }
+      money('fare', M.fare);
+    }
+    // 하체작업비
+    name('lower', '하체작업비'); textLine(mid('lower'), '작업내용 :', P_.lowerWork || (M.ret ? '회차' : ''), M.has.lower); money('lower', M.lower);
+    // 안전조치비
+    name('safety', '안전조치비');
+    textLine(mid('safety'), '내용 :', P_.safetyNote || (M.safety ? [M.hasSafety ? '후방 안전조치·잔존물 청소' : '', M.flare ? '불꽃신호기' : ''].filter(Boolean).join(', ') : ''), M.safety > 0);
+    money('safety', M.safety);
+    // 할증료
+    name('sur', '할증료');
+    textLine(yr.sur[0] + 33, '할증 항목 :', M.surNames.join(', '), M.surAmt > 0);
+    textLine(yr.sur[0] + 80, '할증률 :', M.rateSum ? M.rateSum + '%  (견인운임+하체작업비+안전조치비 합계 기준)' : '', M.surAmt > 0);
+    money('sur', M.surAmt);
+    // 소계 ①
+    tx('소계 ①', (cx[2] + cx[3]) / 2, mid('s1') + 1, { size: 41, w: 800, align: 'center' }); money('s1', M.sub1, true);
+    // 구난장비사용료
+    name('crane', '구난장비사용료', '(기본 4시간)');
+    {
+      const ya = yr.crane[0] + 42, yb = yr.crane[0] + 98;
+      circ(OX, ya, M.crane > 0 && !!P_.craneState);
+      const w = lab('구난상태 :', TX, ya, 33);
+      opts(TX + w + 14, ya, ['전복', '전도', '추락'], P_.craneState ? [P_.craneState] : []);
+      circ(OX, yb, M.hasCrane);
+      const w2 = lab('사용시간 :', TX, yb, 33);
+      if (M.hasCrane) tx(M.craneHours + '시간', TX + w2 + 16, yb + 1, { size: 33, w: 700, color: '#000' });
+      else ln(TX + w2 + 12, yb + 17, TX + w2 + 230, yb + 17, 2);
+      money('crane', M.crane);
+    }
+    // 윈치사용료
+    name('winch', '윈치사용료', '(구난장비 사용료의 40%)');
+    textLine(mid('winch'), '작업내용 :', P_.winchNote || (M.winch ? '전도·전복·추락·도로이탈 구난' : ''), M.has.winch); money('winch', M.winch);
+    // 견인장비사용료(돌리)
+    name('dolly', '견인장비사용료', '(돌리)');
+    lineAt(mid('dolly'), '적용기준 :', M.has.dolly, (x, y) => opts(x + 14, y, ['4륜', '전륜', '후륜', '전자브레이크'], P_.dolly));
+    money('dolly', M.dolly);
+    // 보관료
+    name('store', '보관료', '(일당)');
+    textLine(yr.store[0] + 42, '입고일시 :', (() => { const d = dtp(P_.storeIn); return d ? d.y + '년 ' + d.m + '월 ' + d.d + '일 ' + (d.h ? d.h + '시 ' + d.mi + '분' : '') : ''; })(), !!P_.storeIn);
+    {
+      const y = yr.store[0] + 98;
+      circ(OX, y, M.hasStorage);
+      let x = TX + lab('총 (', TX, y, 33);
+      x = fillIn(x + 4, y, M.hasStorage ? String(M.storageDays) : '', 170);
+      lab(')일간 보관', x + 6, y, 33);
+      money('store', M.storage);
+    }
+    // 소계 ② / 청구합계
+    tx('소계 ②', (cx[2] + cx[3]) / 2, mid('s2') + 1, { size: 41, w: 800, align: 'center' }); money('s2', M.sub2, true);
+    tx('청구합계 (소계 ①+②)', (cx[2] + cx[3]) / 2, mid('tot') + 1, { size: 43, w: 800, align: 'center' }); money('tot', M.claim, true);
+    if (extraRow) {
+      const parts = M.real.map(l => l.label + ' ' + num(l.amount)).join(' · ');
+      tx('실비 포함 총액', 331, mid('real') + 1, { size: 33, w: 800, align: 'center', maxW: 270 });
+      tx(parts + ' (실비는 할증 없음)', cx[2] + 24, mid('real') + 1, { size: 30, w: 500, color: '#222', maxW: cx[3] - cx[2] - 48 });
+      tx(num(M.r.total), cx[4] - 22, mid('real') + 1, { size: 42, w: 800, align: 'right', color: '#000' });
+    }
+
+    /* 아래 */
+    lab('계좌번호 :', 106, tBot + 46, 36);
+    ln(368, tBot + 62, X1, tBot + 62, 2); val(P_.account, 368, X1, tBot + 46, 36);
+    tx('※ 국토교통부 고시 구난형 특수자동차 운임·요금표(2020.10.1. 시행) 기준 · 금액은 부가가치세 포함', 874, tBot + 104, { size: 26, w: 400, align: 'center', color: '#555' });
+  }
+
+  /* ── 파일 만들기 ── */
+  const toBlob = (cv, type, q) => new Promise(res => cv.toBlob(res, type, q));
+  function pdfFromJpeg(jpg, w, h) {
+    const enc = new TextEncoder(), parts = [], off = [];
+    let len = 0;
+    const push = b => { parts.push(b); len += b.length; };
+    const s = t => push(enc.encode(t));
+    s('%PDF-1.4\n%âãÏÓ\n');
+    off[1] = len; s('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+    off[2] = len; s('2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
+    off[3] = len; s('3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n');
+    off[4] = len; s('4 0 obj\n<</Type/XObject/Subtype/Image/Width ' + w + '/Height ' + h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + jpg.length + '>>\nstream\n');
+    push(jpg); s('\nendstream\nendobj\n');
+    const content = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    off[5] = len; s('5 0 obj\n<</Length ' + content.length + '>>\nstream\n' + content + '\nendstream\nendobj\n');
+    const xref = len;
+    s('xref\n0 6\n0000000000 65535 f \n');
+    for (let k = 1; k <= 5; k++) s(String(off[k]).padStart(10, '0') + ' 00000 n \n');
+    s('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n' + xref + '\n%%EOF\n');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  const fileBase = () => {
+    const d = (P.date || today()).replace(/-/g, '');
+    const no = String(P.carNo || '').replace(/[^0-9A-Za-zㄱ-힝]/g, '');
+    return '견인계산서_' + d + (no ? '_' + no : '');
+  };
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  async function deliver(blob, name) {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: '견인 요금 표준계산서' }); return 'shared'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    }
+    download(blob, name); return 'saved';
+  }
+
+  /* ── 화면(전체 화면 패널) ── */
+  let cv, panel, rt = 0, ready = null;
+  const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
+  function paint() {
+    fonts().then(() => { draw(cv); });
+  }
+  const repaint = () => { clearTimeout(rt); rt = setTimeout(paint, 120); };
+
+  function fieldHtml(f) {
+    const id = 'f_' + f.k;
+    if (f.type === 'sel') return `<div class="fld"><span class="fl">${f.label}</span><div class="pick" data-sel="${f.k}">${f.opt.map(o => `<button type="button" data-v="${o}" aria-pressed="false">${o}</button>`).join('')}</div></div>`;
+    if (f.type === 'chk') return `<div class="fld"><span class="fl">${f.label}</span><div class="pick" data-chk="${f.k}">${f.opt.map(o => `<button type="button" data-v="${o}" aria-pressed="false">${o}</button>`).join('')}</div></div>`;
+    const t = f.type === 'date' ? 'date' : f.type === 'dt' ? 'datetime-local' : f.type === 'tel' ? 'tel' : 'text';
+    const im = f.type === 'dec' ? ' inputmode="decimal"' : '';
+    const unit = f.type === 'dec' ? `<u>${f.opt}</u>` : '';
+    const ph = f.type !== 'dec' && f.opt ? ` placeholder="${f.opt}"` : '';
+    return `<label class="fld" for="${id}"><span class="fl">${f.label}</span><span class="fi"><input id="${id}" data-f="${f.k}" type="${t}"${im}${ph} autocomplete="off">${unit}</span></label>`;
+  }
+  function build() {
+    panel = document.createElement('section');
+    panel.id = 'doc'; panel.className = 'docpanel'; panel.hidden = true;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', '표준계산서');
+    panel.innerHTML = `
+      <header class="dtop"><button type="button" class="tbtn sq" id="docClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>표준계산서</h2></header>
+      <div class="dbody">
+        <div class="dpv"><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
+        <div class="dform">
+          <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
+          ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
+          <button type="button" class="dclear" id="docClear">이번 건 정보 지우기</button>
+          <p class="dnote">적어 둔 내용은 이 폰에 저장돼요. 회사 정보와 견인차·작업자는 계속 남고, 이번 건 정보는 위 버튼으로 지울 수 있어요.</p>
+        </div>
+      </div>
+      <footer class="dact"><button type="button" class="btn" id="docShare">스캔본 보내기</button><button type="button" class="btn ghost" id="docPdf">PDF</button><button type="button" class="btn ghost" id="docPrint">인쇄</button></footer>`;
+    document.body.appendChild(panel);
+    const pa = document.createElement('div');
+    pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt="">';
+    document.body.appendChild(pa);
+    cv = $('#docCv');
+
+    $$('[data-f]', panel).forEach(inp => {
+      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; save(); repaint(); });
+    });
+    panel.addEventListener('click', e => {
+      const b = e.target.closest('.pick button'); if (!b) return;
+      const box = b.parentElement, v = b.dataset.v;
+      if (box.dataset.sel) { const k = box.dataset.sel; P[k] = P[k] === v ? '' : v; }
+      else { const k = box.dataset.chk, a = P[k], ix = a.indexOf(v); if (ix >= 0) a.splice(ix, 1); else a.push(v); }
+      save(); sync(); repaint();
+    });
+    $('#docClose', panel).addEventListener('click', close);
+    $('#docZoom', panel).addEventListener('click', () => {
+      const z = panel.classList.toggle('zoomed');
+      $('#docZoom').textContent = z ? '작게 보기' : '크게 보기';
+    });
+    $('#docShare', panel).addEventListener('click', () => run('png'));
+    $('#docPdf', panel).addEventListener('click', () => run('pdf'));
+    $('#docPrint', panel).addEventListener('click', doPrint);
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    window.addEventListener('popstate', () => { if (!panel.hidden) hide(); });
+    const clr = $('#docClear', panel); let armed = 0;
+    clr.addEventListener('click', () => {
+      if (!armed) {
+        clr.textContent = '한 번 더 누르면 지워요'; clr.classList.add('armed');
+        armed = setTimeout(() => { armed = 0; clr.textContent = '이번 건 정보 지우기'; clr.classList.remove('armed'); }, 3000);
+        return;
+      }
+      clearTimeout(armed); armed = 0; clr.textContent = '이번 건 정보 지우기'; clr.classList.remove('armed');
+      ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
+      P.date = today(); save(); sync(); repaint();
+      A.toast('이번 건 정보를 지웠습니다 (회사·견인차 정보는 그대로)');
+    });
+  }
+  function sync() {
+    $$('[data-f]', panel).forEach(inp => { if (document.activeElement !== inp) inp.value = P[inp.dataset.f] || ''; });
+    $$('[data-sel]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.sel] === b.dataset.v))));
+    $$('[data-chk]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.chk].indexOf(b.dataset.v) >= 0))));
+  }
+  function open() {
+    if (!panel) build();
+    if (!P.date) { P.date = today(); save(); }
+    sync();
+    const g4 = $('[data-g="g4"]', panel);
+    g4.open = !(P.sName && P.sReg && P.sTel) ? true : g4.open;   // 공급자 정보가 비어 있으면 처음에 펼쳐 둔다
+    panel.hidden = false;
+    document.documentElement.classList.add('doc-open');
+    try { history.pushState({ doc: 1 }, ''); } catch (e) {}
+    paint();
+    $('#docClose', panel).focus();
+  }
+  function hide() { panel.hidden = true; document.documentElement.classList.remove('doc-open'); }
+  function close() {
+    if (history.state && history.state.doc) history.back(); else hide();
+  }
+  async function run(kind) {
+    await fonts(); draw(cv);
+    const name = fileBase();
+    try {
+      if (kind === 'png') {
+        const r = await deliver(await toBlob(cv, 'image/png'), name + '.png');
+        if (r === 'saved') A.toast('스캔본 이미지를 저장했습니다');
+      } else {
+        const jb = await toBlob(cv, 'image/jpeg', 0.92);
+        const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), cv.width, cv.height);
+        const r = await deliver(pdf, name + '.pdf');
+        if (r === 'saved') A.toast('PDF를 저장했습니다');
+      }
+    } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
+  }
+  async function doPrint() {
+    await fonts(); draw(cv);
+    const blob = await toBlob(cv, 'image/png');
+    const img = $('#printImg'), url = URL.createObjectURL(blob);
+    img.onload = () => { setTimeout(() => window.print(), 50); };
+    window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
+    img.src = url;
+  }
+
+  window.TowDoc = { open, draw, model, P };
+  const btn = $('#docBtn');
+  if (btn) btn.addEventListener('click', open);
+})();

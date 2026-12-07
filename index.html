@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>견인비 계산기 — 구난형 특수자동차 운임·요금</title>
+<meta name="description" content="국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행) 기준 견인비 계산기">
+<meta name="theme-color" content="#F2F3EF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="견인비 계산기">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="stylesheet" href="calc.css">
+<link rel="stylesheet" href="whatsnew.css">
+<script>
+  /* 첫 화면 깜빡임 방지 — 저장된 테마(없으면 시스템 설정)를 먼저 적용 */
+  try {
+    var t = localStorage.getItem('tc.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+</script>
+</head>
+<body>
+<header class="top">
+  <h1>견인비 계산기 <button type="button" class="verbtn" id="ver" data-wn-open aria-label="업데이트 내역 보기"></button></h1>
+  <button class="tbtn" id="resetBtn" aria-label="처음부터 다시"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.5 4.5v4h4"/></svg><span>초기화</span></button>
+  <button class="tbtn sq" id="themeBtn" aria-label="밝게·어둡게 전환">
+    <svg class="ic-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 14.2A8.4 8.4 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"/></svg>
+    <svg class="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+  </button>
+</header>
+
+<main class="cols" id="main">
+  <div class="plate" id="plate" role="status" aria-live="polite">
+    <div class="pl-top"><span>합계 · 부가세 포함</span><em id="plateSub"></em></div>
+    <div class="pl-amt"><b id="total">0</b><i>원</i></div>
+  </div>
+
+  <form class="form sheet" id="form" onsubmit="return false" autocomplete="off">
+
+    <section class="sec" aria-labelledby="h-veh">
+      <h2 id="h-veh">피견인차</h2>
+      <div class="seg2" role="group" aria-label="차량 종류">
+        <button type="button" data-vehicle="passenger" aria-pressed="true"><b>승용 · 12인승 이하 승합</b><small>중량 무관, 1구간 요금</small></button>
+        <button type="button" data-vehicle="truck" aria-pressed="false"><b>화물 · 그 밖의 차량</b><small>톤급을 고릅니다</small></button>
+      </div>
+      <div class="tiers" id="tiers" role="group" aria-label="톤급(차량중량 공차상태 기준)" hidden></div>
+      <p class="hint" id="tierHint" hidden>톤급은 차량중량(공차상태) 기준입니다.</p>
+    </section>
+
+    <section class="sec" aria-labelledby="h-mode">
+      <h2 id="h-mode">작업</h2>
+      <div class="seg2" role="group" aria-label="작업 종류">
+        <button type="button" data-mode="tow" aria-pressed="true"><b>견인</b><small>거리별 운임</small></button>
+        <button type="button" data-mode="return" aria-pressed="false"><b>회차</b><small>하체작업 후 견인 안 함</small></button>
+      </div>
+    </section>
+
+    <section class="sec towonly" id="secDist" aria-labelledby="h-dist">
+      <h2 id="h-dist">거리 <small>실차거리, 편도</small></h2>
+      <div class="dist">
+        <button type="button" class="stp" data-step="-5" aria-label="5킬로 줄이기">−5</button>
+        <label class="num"><input id="km" type="text" inputmode="decimal" placeholder="0" aria-label="거리 킬로미터"><span>km</span></label>
+        <button type="button" class="stp" data-step="5" aria-label="5킬로 늘리기">+5</button>
+      </div>
+      <div class="chips" id="kmChips" role="group" aria-label="자주 쓰는 거리"></div>
+      <p class="hint" id="kmHint">경로가 둘 이상이면 최단거리, 화주가 지정하면 지정 경로 기준입니다.</p>
+    </section>
+
+    <section class="sec towonly" id="secExtra" aria-labelledby="h-extra">
+      <h2 id="h-extra">부대요금 <small>필요한 것만 체크</small></h2>
+      <div class="tglist" id="extras"></div>
+    </section>
+
+    <section class="sec towonly" id="secSur" aria-labelledby="h-sur">
+      <h2 id="h-sur">할증 <small>해당되는 것만 체크</small></h2>
+      <div class="tglist" id="surs"></div>
+    </section>
+
+    <section class="sec" aria-labelledby="h-real">
+      <h2 id="h-real">실비 <small>따로 청구, 할증 없음</small></h2>
+      <div class="reals">
+        <label class="realrow"><span>도선료</span><span class="inw"><input data-real="ferry" type="text" inputmode="numeric" placeholder="0" aria-label="도선료 원"><u>원</u></span></label>
+        <label class="realrow"><span>통행료</span><span class="inw"><input data-real="toll" type="text" inputmode="numeric" placeholder="0" aria-label="통행료 원"><u>원</u></span></label>
+        <label class="realrow"><span>기타 <small>차주 요구 첨부물품비</small></span><span class="inw"><input data-real="other" type="text" inputmode="numeric" placeholder="0" aria-label="기타 실비 원"><u>원</u></span></label>
+      </div>
+    </section>
+  </form>
+
+  <section class="receipt sheet" id="result" aria-labelledby="h-rc">
+    <h2 id="h-rc">내역</h2>
+    <div class="rlines" id="lines"></div>
+    <div class="rnotes" id="notes"></div>
+    <div class="ract">
+      <button type="button" class="btn wide" id="docBtn">표준계산서 만들기<small>스캔본(이미지)·PDF 보내기 · 인쇄</small></button>
+      <button type="button" class="btn ghost" id="copyBtn">내역 복사</button>
+      <button type="button" class="btn ghost" id="shareBtn">공유</button>
+    </div>
+    <details class="basis">
+      <summary>계산 기준</summary>
+      <ul>
+        <li>국토교통부 신고·수리 「구난형 특수자동차 운임·요금표」(2020. 10. 1. 시행), 피견인차 1대 기준, 부가가치세 포함.</li>
+        <li>운임은 실차거리(편도) 기준입니다. 10km 이하는 10km 구간, 그 위는 5km 단위로 올려 적용하고, 100km를 넘으면 10km마다 가산합니다.</li>
+        <li>승용·12인승 이하 승합은 중량과 관계없이 1구간입니다. 구난장비는 기본 4시간만 인정하고 초과 청구는 안 됩니다.</li>
+        <li>할증은 견인운임 + 하체작업비 + 안전조치비 합계에 붙입니다(견인·구난장비사용료 제외). 항목별로 각각 더하고, 위험물류 할증과 12톤 이상 만재 할증은 중복 가산하지 않습니다.</li>
+        <li>단수는 100원 단위(10원 단위 4사5입). 도선료·통행료·차주 요구 첨부물품비는 실비로 따로 받습니다.</li>
+        <li>운송 전 구난동의서 서면 동의가 필수이고, 청구할 때는 표준계산서·허가증·증빙사진을 붙입니다.</li>
+        <li>표에 단위가 없는 보관료는 24시간(1일) 단위로 계산합니다. 현장에서 단위를 확인하세요.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script src="whatsnew.js"></script>
+<script src="changelog.js"></script>
+<script src="fee.js"></script>
+<script src="app.js"></script>
+<script src="print.js"></script>
+</body>
+</html>

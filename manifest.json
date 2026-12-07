@@ -1,0 +1,19 @@
+{
+  "name": "견인비 계산기 — 구난형 특수자동차 운임·요금",
+  "short_name": "견인비계산기",
+  "description": "국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행) 기준 견인비 계산기",
+  "lang": "ko",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EEF0EA",
+  "theme_color": "#EEF0EA",
+  "categories": ["productivity", "utilities", "business"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

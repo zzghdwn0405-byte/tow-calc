@@ -1,0 +1,25 @@
+/* 업데이트 안내 시트 — 색은 각 앱의 변수를 따라 간다(--surface/--sheet, --text/--ink …) */
+.wn{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;
+  --wn-bg:var(--surface,var(--sheet,#fff));--wn-ink:var(--text,var(--ink,#111));--wn-ink2:var(--text2,var(--ink2,#444));--wn-ink3:var(--text3,var(--ink3,#667));
+  --wn-line:var(--line,#ddd);--wn-btn:var(--ink,var(--accent,#111));--wn-btn-ink:var(--ink-on,#fff)}
+.wn[hidden]{display:none}
+.wn-back{position:absolute;inset:0;background:rgba(8,12,16,.55);animation:wnf .18s ease-out}
+.wn-card{position:relative;width:100%;max-width:520px;max-height:min(86vh,720px);display:flex;flex-direction:column;background:var(--wn-bg);color:var(--wn-ink);
+  border-radius:22px 22px 0 0;padding:20px 20px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px rgba(0,0,0,.28);animation:wnu .22s ease-out}
+.wn-head h2{margin:0;font-size:21px;font-weight:800;letter-spacing:-.04em}
+.wn-sub{margin:3px 0 0;font-size:14px;font-weight:700;color:var(--wn-ink3)}
+.wn-body{flex:1;min-height:0;overflow-y:auto;margin:12px -4px 12px;padding:0 4px;-webkit-overflow-scrolling:touch}
+.wn-e{padding:14px 0 12px;border-top:1px solid var(--wn-line)}
+.wn-e:first-child{border-top:0}
+.wn-t{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--wn-ink3)}
+.wn-t .wn-v{padding:2px 9px;border-radius:7px;background:var(--wn-btn);color:var(--wn-btn-ink);font-size:13px;font-weight:800}
+.wn-t i{font-style:normal;padding:2px 7px;border-radius:6px;background:#F7C600;color:#14191C;font-size:11px;font-weight:800;letter-spacing:.04em}
+.wn-e h3{margin:8px 0 6px;font-size:16.5px;font-weight:800;letter-spacing:-.03em;line-height:1.35}
+.wn-e ul{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:7px;font-size:15px;font-weight:500;line-height:1.55;color:var(--wn-ink2)}
+.wn-ok{flex:none;min-height:58px;border:0;border-radius:14px;background:var(--wn-btn);color:var(--wn-btn-ink);font:inherit;font-size:17px;font-weight:800;letter-spacing:-.02em;cursor:pointer}
+.wn-ok:active{transform:scale(.98)}
+html.wn-open,html.wn-open body{overflow:hidden}
+@media (min-width:640px){.wn{align-items:center}.wn-card{border-radius:22px}}
+@keyframes wnu{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes wnf{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.wn-card,.wn-back{animation:none}}
