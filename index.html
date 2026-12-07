@@ -49,15 +49,26 @@
     </button>
     <div class="hfbody" id="hFuelBody" hidden>
       <div class="hftabs" id="hFuelTabs" role="tablist" aria-label="유종"></div>
-      <div class="hfbig" id="hFuelBig"></div>
-      <label class="hfsel"><span>지역</span><select id="hFuelSel" aria-label="지역 고르기"></select></label>
-      <div class="hfrank" id="hFuelRank"></div>
-      <div class="hfcalc"><h3 class="hfh">유류비 어림 계산</h3>
-        <div class="hfin"><label><span>거리</span><input id="hFuelKm" inputmode="decimal" autocomplete="off" placeholder="0"><u>km</u></label><label><span>연비</span><input id="hFuelEff" inputmode="decimal" autocomplete="off" placeholder="예) 6"><u>km/L</u></label></div>
-        <p class="hfout" id="hFuelOut"></p></div>
+      <div class="hfnear" id="hFuelNear">
+        <p class="hfpos" id="hFuelPos"></p>
+        <button type="button" class="hfloc" id="hFuelLoc">내 위치로 찾기</button>
+        <div class="hfrad" id="hFuelRad" role="group" aria-label="찾을 거리"></div>
+        <div class="hfbig" id="hFuelNB"></div>
+        <label class="hfl"><span>넣을 양</span><input id="hFuelL" inputmode="decimal" autocomplete="off" placeholder="40"><u>L</u></label>
+        <p class="hfout" id="hFuelSave"></p>
+        <div class="hfrank" id="hFuelList"></div>
+      </div>
+      <details class="hfavg" id="hFuelAvg"><summary>평균 시세 · 시·도 비교</summary>
+        <div class="hfbig" id="hFuelBig"></div>
+        <label class="hfsel"><span>지역</span><select id="hFuelSel" aria-label="지역 고르기"></select></label>
+        <div class="hfrank" id="hFuelRank"></div>
+        <div class="hfcalc"><h3 class="hfh">유류비 어림 계산</h3>
+          <div class="hfin"><label><span>거리</span><input id="hFuelKm" inputmode="decimal" autocomplete="off" placeholder="0"><u>km</u></label><label><span>연비</span><input id="hFuelEff" inputmode="decimal" autocomplete="off" placeholder="예) 6"><u>km/L</u></label></div>
+          <p class="hfout" id="hFuelOut"></p></div>
+      </details>
       <p class="hfn" id="hFuelNote"></p>
     </div>
-    <div class="hflinks"><a href="https://www.google.com/maps/search/?api=1&amp;query=%EC%A3%BC%EC%9C%A0%EC%86%8C" target="_blank" rel="noopener">근처 주유소 지도 ↗</a><a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷 최저가 ↗</a></div>
+    <div class="hflinks"><button type="button" class="hfind" id="hFuelFind">내 주변 최저가 찾기</button><a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷 ↗</a></div>
   </section>
   <section class="hrecent" id="hRecent" hidden>
     <div class="hrh"><h2>최근 서류</h2><button type="button" class="hmore" id="hMore">전체 보기</button></div>

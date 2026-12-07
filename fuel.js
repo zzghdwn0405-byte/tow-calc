@@ -1,8 +1,9 @@
-/* 홈 화면 「오늘 유가」 접이식 카드 — 전국 평균(fuel.json)과 16개 시·도 평균(fuel-regions.json)을 읽어 보여 준다.
-   · 접힌 상태: 경유·휘발유 한 줄 요약 + 기준일·지역 배지 + 지도·오피넷 링크
-   · 펼친 상태: 유종 탭(경유/휘발유/LPG) · 지역 고르기 · 시·도 순위 막대 · 유류비 간단 계산
-   · 마지막으로 받은 가격은 폰에 저장해 두고, 인터넷이 없으면 그걸 날짜와 함께 보여 준다.
-   · 지역(고른 시·도)과 연비는 이 폰에만 저장한다. LPG 는 지역 자료가 없어 전국 평균만 쓴다.
+/* 홈 화면 「유가」 접이식 카드 — 「내 위치 기준 가까운 주유소를 싼 순」으로 보여 주는 게 중심이다.
+   · 자료: stations.json(주유소별 가격·좌표) + 평균 시세 fuel.json·fuel-regions.json (모두 폰에서 읽어 옴)
+   · 접힌 상태: `내 주변 최저 경유 1,789원/L` + 주유소 이름·거리 + 기준일 / 위치를 아직 모르면 평균 시세 한 줄 + 「내 주변 최저가 찾기」
+   · 펼친 상태: 유종 탭 · 찾을 거리(3·5·10km) · 싼 순 목록(눌러서 길찾기) · 넣을 양에 따른 절약액 · (접어 둔) 시·도 평균 비교
+   · 위치는 버튼을 누를 때만 묻는다. 이미 허용돼 있으면 앱을 열 때 자동으로 잡는다. 위치는 이 폰에만 저장하고 어디에도 보내지 않는다.
+   · 받은 자료는 폰에 저장해 두고, 인터넷이 없으면 그걸 날짜와 함께 보여 준다.
    brand.js 의 fuel:false 로 카드를 끌 수 있고, fuelBase 로 자료 주소를 바꿀 수 있다. */
 (function () {
   'use strict';
@@ -12,19 +13,26 @@
   if (B.fuel === false) { root.hidden = true; return; }
   const BASE = B.fuelBase || 'https://zzghdwn0405-byte.github.io/driver-30s/data/';
   const $ = s => root.querySelector(s);
-  const CK = 'tc.fuel', RK = 'tc.fuelRegion', EK = 'tc.fuelEff';
-  const TYPES = [['diesel', '경유'], ['gasoline', '휘발유'], ['lpg', 'LPG']];
+  const CK = 'tc.fuel', SK = 'tc.fuelSt', RK = 'tc.fuelRegion', EK = 'tc.fuelEff', PK = 'tc.fuelPos', TK = 'tc.fuelTab', DK = 'tc.fuelRad', LK = 'tc.fuelL';
+  const TYPES = [['diesel', '경유', 'd'], ['gasoline', '휘발유', 'g'], ['lpg', 'LPG', 'l']];
+  const RADS = [3, 5, 10];
   const won = n => Math.round(n).toLocaleString('ko-KR');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => { const n = Number(v); return isFinite(n) && n > 300 && n < 10000 ? n : null; };
   const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
   const lsSet = (k, v) => { try { if (v === '' || v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+  const jget = k => { try { const v = JSON.parse(lsGet(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
 
-  let D = { f: null, r: null, at: 0 };          // 받아 둔 자료(전국 / 지역)
-  let tab = 'diesel', open = false, region = lsGet(RK), online = true, loading = true, lastTry = 0;
-  try { const c = JSON.parse(lsGet(CK) || 'null'); if (c && typeof c === 'object') D = { f: c.f || null, r: c.r || null, at: c.at || 0 }; } catch (e) {}
+  let D = { f: null, r: null, st: null, at: 0 };           // 받아 둔 자료: 전국 평균 / 시·도 평균 / 주유소별
+  let tab = lsGet(TK), region = lsGet(RK), open = false, online = true, loading = true, lastTry = 0;
+  if (!TYPES.some(t => t[0] === tab)) tab = 'diesel';
+  let rad = Number(lsGet(DK)); if (RADS.indexOf(rad) < 0) rad = 5;
+  { const c = jget(CK); if (c) D = { f: c.f || null, r: c.r || null, st: null, at: c.at || 0 }; }
+  { const c = jget(SK); if (c && Array.isArray(c.stations)) D.st = c; }
+  let pos = null, posErr = '', busy = false, perm = false;   // 위치: {la,lo,at,live}
+  { const c = jget(PK); if (c && isFinite(c.la) && isFinite(c.lo) && Date.now() - c.at < 24 * 3600e3) pos = { la: +c.la, lo: +c.lo, at: +c.at, live: false }; }
 
-  /* ── 자료 정리 ── */
+  /* ── 자료 정리: 평균 시세 ── */
   function national(id) {
     const g = D.f && Array.isArray(D.f.grades) ? D.f.grades.find(x => x && x.id === id) : null;
     return g ? num(g.price) : null;
@@ -32,7 +40,6 @@
   const regions = () => (D.r && Array.isArray(D.r.regions) ? D.r.regions.filter(x => x && x.id && x.name) : []);
   const regionRow = id => regions().find(x => x.id === id) || null;
   if (region && !regionRow(region) && regions().length) region = '';
-  /* 고른 지역이 있고 그 지역 자료가 있으면 지역 평균, 아니면 전국 평균 */
   function price(id) {
     if (id !== 'lpg' && region) { const r = regionRow(region), p = r ? num(r[id]) : null; if (p) return { p, scope: r.name }; }
     const p = national(id);
@@ -42,35 +49,124 @@
   const short = s => { const d = dateOf(s); return d ? (d.getMonth() + 1) + '/' + d.getDate() : ''; };
   function age(s) { const d = dateOf(s); if (!d) return 0; const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((t - d) / 86400000); }
   const stamp = () => (region && D.r && D.r.updated) ? D.r.updated : (D.f && D.f.updated) || (D.r && D.r.updated) || '';
+  const typeName = id => TYPES.find(t => t[0] === id)[1];
+
+  /* ── 자료 정리: 내 주변 주유소 ── */
+  const rad2 = x => x * Math.PI / 180;
+  function dist(la1, lo1, la2, lo2) {                       // 직선거리(km)
+    const a = Math.sin(rad2(la2 - la1) / 2) ** 2 + Math.cos(rad2(la1)) * Math.cos(rad2(la2)) * Math.sin(rad2(lo2 - lo1) / 2) ** 2;
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+  const stations = () => (D.st && Array.isArray(D.st.stations) ? D.st.stations : []);
+  function near() {
+    if (!pos || !stations().length) return null;
+    const k = TYPES.find(t => t[0] === tab)[2];
+    let nearest = Infinity;
+    const all = [];
+    stations().forEach(s => {
+      const la = Number(s.la), lo = Number(s.lo);
+      if (!isFinite(la) || !isFinite(lo)) return;
+      const d = dist(pos.la, pos.lo, la, lo);
+      if (d < nearest) nearest = d;
+      const p = num(s[k]);
+      if (p) all.push({ s, p, d });
+    });
+    const within = all.filter(x => x.d <= rad).sort((a, b) => a.p - b.p || a.d - b.d);
+    const avg = within.length ? within.reduce((t, x) => t + x.p, 0) / within.length : 0;
+    return { within, avg, best: within[0] || null, covered: nearest <= 25 };
+  }
+  const km1 = d => d < 0.95 ? Math.max(0.1, Math.round(d * 10) / 10).toFixed(1) + 'km' : d.toFixed(1) + 'km';
+  const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? '방금' : m < 60 ? m + '분 전' : Math.round(m / 60) + '시간 전'; };
+  const navUrl = s => 'https://map.kakao.com/link/to/' + encodeURIComponent(String(s.n || '주유소')) + ',' + Number(s.la) + ',' + Number(s.lo);
 
   /* ── 화면 ── */
-  function badges() {
-    const u = stamp(), a = age(u), sc = region && regionRow(region) ? regionRow(region).name : '전국 평균';
-    const old = a >= 4;
-    return (u ? '<i class="hfb' + (old ? ' old' : '') + '">' + esc(short(u)) + ' 기준' + (old ? ' · ' + a + '일 전' : '') + '</i>' : '') +
-      '<i class="hfb">' + esc(sc) + '</i>' + (!online && D.at ? '<i class="hfb off">저장된 가격</i>' : '');
+  function badge(txt, cls) { return '<i class="hfb' + (cls ? ' ' + cls : '') + '">' + esc(txt) + '</i>'; }
+  function stBadge() {
+    const u = D.st && D.st.updated, a = age(u), old = a >= 3;
+    return u ? badge(short(u) + ' 기준' + (old ? ' · ' + a + '일 전' : ''), old ? 'old' : '') : '';
+  }
+  function avgBadges() {
+    const u = stamp(), a = age(u), sc = region && regionRow(region) ? regionRow(region).name : '전국 평균', old = a >= 4;
+    return (u ? badge(short(u) + ' 기준' + (old ? ' · ' + a + '일 전' : ''), old ? 'old' : '') : '') + badge(sc);
   }
   function summary() {
-    const d = price('diesel'), g = price('gasoline');
-    const t = $('#hFuelT');
-    if (d || g) t.textContent = '오늘 ' + (d ? '경유 ' + won(d.p) + '원/L' : '') + (d && g ? ' · ' : '') + (g ? '휘발유 ' + won(g.p) + '원' : '');
-    else t.textContent = loading ? '오늘 유가 불러오는 중…' : '유가를 불러오지 못했어요';
-    $('#hFuelB').innerHTML = (d || g) ? badges() : (loading ? '' : '<i class="hfb off">인터넷을 확인해 주세요</i>');
+    const t = $('#hFuelT'), bs = $('#hFuelB'), n = near();
+    let title = '', b = '';
+    if (n && n.best) {
+      title = '내 주변 최저 ' + typeName(tab) + ' ' + won(n.best.p) + '원/L';
+      b = badge(String(n.best.s.n || '주유소') + ' · ' + km1(n.best.d)) + stBadge() + (pos.live ? '' : badge('마지막 위치', 'off'));
+    } else {
+      const d = price('diesel'), g = price('gasoline');
+      if (d || g) {
+        title = '오늘 ' + (d ? '경유 ' + won(d.p) + '원/L' : '') + (d && g ? ' · ' : '') + (g ? '휘발유 ' + won(g.p) + '원' : '');
+        b = avgBadges();
+        if (busy) b += badge('내 위치 찾는 중…', 'off');
+        else if (n && !n.best) b += badge(n.covered ? '주변 ' + rad + 'km 안에 주유소 없음' : '이 지역 주유소 자료 없음', 'off');
+        else if (posErr === 'denied') b += badge('위치 꺼짐', 'off');
+        if (!online && D.at) b += badge('저장된 가격', 'off');
+      } else {
+        title = loading ? '유가 불러오는 중…' : '유가를 불러오지 못했어요';
+        b = loading ? '' : badge('인터넷을 확인해 주세요', 'off');
+      }
+    }
+    t.textContent = title; bs.innerHTML = b;
+    $('#hFuelFind').textContent = busy ? '내 위치 찾는 중…' : (n && n.best ? '내 주변 다시 찾기' : '내 주변 최저가 찾기');
   }
-  function body() {
+  function posLine() {
+    if (busy) return '내 위치를 찾는 중이에요…';
+    if (posErr === 'denied') return '위치가 꺼져 있어요. 폰 설정에서 이 브라우저의 위치를 켜 주세요.';
+    if (posErr === 'none') return '이 기기에서는 위치를 쓸 수 없어요.';
+    if (posErr === 'fail') return '위치를 못 잡았어요. 하늘이 트인 곳에서 다시 눌러 주세요.';
+    if (pos) return pos.live ? '내 위치 기준 · ' + ago(pos.at) : '마지막 위치 기준(' + ago(pos.at) + ') — 지금 위치로 다시 잡아 보세요';
+    return '내 위치를 눌러 알려 주면 가까운 주유소를 싼 순으로 보여 줘요.';
+  }
+  function nearBody() {
+    const box = $('#hFuelNear'), n = near(), list = $('#hFuelList');
+    $('#hFuelPos').textContent = posLine();
+    $('#hFuelLoc').textContent = busy ? '찾는 중…' : (pos ? '내 위치 다시 잡기' : '내 위치로 찾기');
+    $('#hFuelLoc').disabled = busy;
+    $('#hFuelRad').innerHTML = RADS.map(r => '<button type="button" data-rad="' + r + '" aria-pressed="' + (r === rad) + '">' + r + 'km</button>').join('');
+    const show = !!(n && n.best);
+    $('#hFuelRad').hidden = !pos || !stations().length;
+    $('#hFuelNB').hidden = !show; $('#hFuelSave').hidden = !show; $('#hFuelNear').querySelector('.hfl').hidden = !show;
+    list.innerHTML = '';
+    if (!stations().length) { $('#hFuelPos').textContent = '주변 주유소 자료를 아직 못 받았어요. 아래 평균 시세나 오피넷을 이용해 주세요.'; $('#hFuelLoc').hidden = true; return; }
+    $('#hFuelLoc').hidden = false;
+    if (!pos) return;
+    if (!show) {
+      list.innerHTML = '<p class="hfn">' + (n && !n.covered ? '이 지역은 아직 주유소 자료가 없어요. 오피넷에서 찾아보세요.' : '반경 ' + rad + 'km 안에 ' + typeName(tab) + ' 주유소가 없어요. 거리를 넓혀 보세요.') + '</p>';
+      return;
+    }
+    const best = n.best;
+    $('#hFuelNB').innerHTML = '<small>가장 싼 곳 · ' + esc(typeName(tab)) + '</small><b>' + won(best.p) + '<u>원/L</u></b><em>' + esc(best.s.n || '주유소') + ' · ' + km1(best.d) + (n.within.length > 1 && n.avg - best.p >= 1 ? ' · 평균보다 ' + won(n.avg - best.p) + '원 싸요' : '') + '</em>';
+    if (!$('#hFuelL').value) $('#hFuelL').value = lsGet(LK);
+    saveCalc(n);
+    list.innerHTML = '<h3 class="hfh">반경 ' + rad + 'km · 싼 순 (' + n.within.length + '곳)</h3>' + n.within.slice(0, 12).map((x, i) =>
+      '<a class="hns' + (i === 0 ? ' top' : '') + '" href="' + esc(navUrl(x.s)) + '" target="_blank" rel="noopener"><span class="hfk">' + (i + 1) + '</span>' +
+      '<span class="hnm"><b>' + esc(x.s.n || '주유소') + '</b><small>' + esc(x.s.b || '') + (x.s.b ? ' · ' : '') + km1(x.d) + '</small></span>' +
+      '<span class="hfp">' + won(x.p) + '</span><span class="hgo">길찾기</span></a>').join('');
+  }
+  function saveCalc(n) {
+    n = n || near();
+    const out = $('#hFuelSave');
+    if (!n || !n.best) { out.textContent = ''; return; }
+    const L = parseFloat($('#hFuelL').value) || 0;
+    if (L > 0 && n.within.length > 1 && n.avg - n.best.p >= 1) out.innerHTML = L + 'L 넣으면 이 주변 평균보다 약 <b>' + won((n.avg - n.best.p) * L) + '원</b> 아껴요 <small>(가는 길 기름값은 빼고 계산)</small>';
+    else if (L > 0) out.innerHTML = L + 'L ≈ <b>' + won(n.best.p * L) + '원</b>';
+    else out.textContent = '넣을 양을 적으면 얼마 아끼는지 보여 줘요';
+  }
+  function avgBody() {
     const rs = regions(), p = price(tab), nat = national(tab);
-    $('#hFuelTabs').innerHTML = TYPES.map(t => '<button type="button" role="tab" data-ft="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + (t[0] === 'lpg' ? '<small>전국</small>' : '') + '</button>').join('');
     let big = '자료가 없어요';
     if (p) {
       const diff = (tab !== 'lpg' && region && nat && p.scope !== '전국') ? p.p - nat : null;
-      big = '<small>' + esc(p.scope) + ' ' + esc(TYPES.find(t => t[0] === tab)[1]) + ' 평균</small><b>' + won(p.p) + '<u>원/L</u></b>' +
+      big = '<small>' + esc(p.scope) + ' ' + esc(typeName(tab)) + ' 평균</small><b>' + won(p.p) + '<u>원/L</u></b>' +
         (diff != null ? '<em class="' + (diff > 0.5 ? 'up' : diff < -0.5 ? 'dn' : '') + '">전국 평균보다 ' + (Math.abs(diff) < 0.5 ? '같아요' : won(Math.abs(diff)) + '원 ' + (diff > 0 ? '비싸요' : '싸요')) + '</em>' : '');
     }
     $('#hFuelBig').innerHTML = big;
     const sel = $('#hFuelSel');
     sel.innerHTML = '<option value="">전국 평균</option>' + rs.map(r => '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>').join('');
     sel.value = region && regionRow(region) ? region : '';
-    // 시·도 순위(싼 곳이 위) — 막대는 가장 싼 곳을 짧게, 가장 비싼 곳을 길게
     const box = $('#hFuelRank');
     if (tab === 'lpg') box.innerHTML = '<p class="hfn">LPG는 시·도별 자료가 없어서 전국 평균만 보여요.</p>';
     else {
@@ -84,8 +180,15 @@
       }
     }
     calc();
-    const u = stamp();
-    $('#hFuelNote').textContent = '오피넷 기준 평균가예요. 주유소마다 가격이 달라서 실제와 다를 수 있어요.' + (u ? ' (' + short(u) + ' 기준' + (!online ? ' · 인터넷이 없어 저장된 가격' : '') + ')' : '');
+  }
+  function body() {
+    $('#hFuelTabs').innerHTML = TYPES.map(t => '<button type="button" role="tab" data-ft="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('');
+    nearBody(); avgBody();
+    const bits = [];
+    if (stations().length) bits.push('주유소 가격은 주유소가 오피넷에 올린 값이에요. 직선거리라서 길 따라가면 더 멀 수 있어요.' + (tab === 'lpg' ? ' LPG는 LPG를 파는 주유소만 나와요.' : ''));
+    bits.push('평균 시세는 오피넷 기준이에요.');
+    const u = (D.st && D.st.updated) || stamp();
+    $('#hFuelNote').textContent = bits.join(' ') + (u ? ' (' + short(u) + ' 기준' + (!online ? ' · 인터넷이 없어 저장된 가격' : '') + ')' : '');
   }
   /* 유류비 간단 계산 — 거리와 연비를 적으면 고른 유종·지역 평균가로 어림한다 */
   function calc() {
@@ -108,17 +211,39 @@
     }
   }
 
+  /* ── 위치 ── */
+  function locate() {
+    if (busy) return;
+    if (!navigator.geolocation) { posErr = 'none'; paint(); return; }
+    busy = true; posErr = ''; paint();
+    navigator.geolocation.getCurrentPosition(p => {
+      busy = false; posErr = ''; perm = true;
+      pos = { la: p.coords.latitude, lo: p.coords.longitude, at: Date.now(), live: true };
+      lsSet(PK, JSON.stringify({ la: pos.la, lo: pos.lo, at: pos.at }));
+      paint();
+    }, e => {
+      busy = false; posErr = e && e.code === 1 ? 'denied' : 'fail'; paint();
+    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+  }
+  function find() { setOpen(true); locate(); }
+
   /* ── 받아 오기 ── */
   function get(name) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
     return fetch(BASE + name, { signal: ctl.signal, cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).finally(() => clearTimeout(t));
   }
+  const goodStations = v => v && Array.isArray(v.stations) && v.stations.some(s => s && isFinite(s.la) && isFinite(s.lo));
   function load() {
     lastTry = Date.now(); loading = true; paint();
-    Promise.allSettled([get('fuel.json'), get('fuel-regions.json')]).then(([f, r]) => {
+    Promise.allSettled([get('fuel.json'), get('fuel-regions.json'), get('stations.json')]).then(([f, r, s]) => {
       let ok = false;
       if (f.status === 'fulfilled' && f.value && Array.isArray(f.value.grades) && f.value.grades.some(g => num(g && g.price))) { D.f = f.value; ok = true; }
       if (r.status === 'fulfilled' && r.value && Array.isArray(r.value.regions) && r.value.regions.length) { D.r = r.value; ok = true; }
+      if (s.status === 'fulfilled' && goodStations(s.value)) {
+        D.st = s.value; ok = true;
+        const txt = JSON.stringify(D.st);
+        if (txt.length < 900000) lsSet(SK, txt);                // 너무 크면 저장은 건너뜀
+      }
       online = ok;
       if (ok) { D.at = Date.now(); lsSet(CK, JSON.stringify({ f: D.f, r: D.r, at: D.at })); }
       if (region && !regionRow(region) && regions().length) region = '';
@@ -128,22 +253,34 @@
 
   /* ── 이벤트 ── */
   $('#hFuelBtn').addEventListener('click', () => setOpen(!open));
+  $('#hFuelFind').addEventListener('click', find);
+  $('#hFuelLoc').addEventListener('click', locate);
   root.addEventListener('click', e => {
     const t = e.target.closest('[data-ft]');
-    if (t) { tab = t.dataset.ft; body(); return; }
+    if (t) { tab = t.dataset.ft; lsSet(TK, tab); paint(); return; }
+    const d = e.target.closest('[data-rad]');
+    if (d) { rad = +d.dataset.rad; lsSet(DK, String(rad)); paint(); return; }
     const r = e.target.closest('[data-fr]');
     if (r) { region = region === r.dataset.fr ? '' : r.dataset.fr; lsSet(RK, region); paint(); }
   });
   $('#hFuelSel').addEventListener('change', e => { region = e.target.value; lsSet(RK, region); paint(); });
   $('#hFuelKm').addEventListener('input', calc);
   $('#hFuelEff').addEventListener('input', e => { lsSet(EK, e.target.value.replace(/[^\d.]/g, '')); calc(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - lastTry > 20 * 60000) load(); });
+  $('#hFuelL').addEventListener('input', e => { lsSet(LK, e.target.value.replace(/[^\d.]/g, '')); saveCalc(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (Date.now() - lastTry > 20 * 60000) load();
+    if (perm && (!pos || Date.now() - pos.at > 10 * 60000)) locate();
+  });
   window.addEventListener('online', () => { if (Date.now() - lastTry > 30000) load(); });
 
-  /* 처음엔 저장해 둔 값을 바로 보여 주고(없으면 불러오는 중), 이어서 새로 받는다 */
+  /* 처음엔 저장해 둔 값을 바로 보여 주고, 이어서 새로 받는다. 위치는 이미 허용돼 있을 때만 알아서 잡는다 */
   root.hidden = false;
-  loading = !(D.f || D.r);
+  loading = !(D.f || D.r || D.st);
   summary();
   load();
-  window.TowFuel = { reload: load, price, state: () => ({ tab, region, open, online }) };
+  try {
+    if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') { perm = true; locate(); } }, () => {});
+  } catch (e) {}
+  window.TowFuel = { reload: load, price, locate, near: () => { const n = near(); return n && { n: n.within.length, best: n.best && { name: n.best.s.n, p: n.best.p, d: n.best.d } }; }, state: () => ({ tab, region, rad, open, online, pos: !!pos }) };
 })();
