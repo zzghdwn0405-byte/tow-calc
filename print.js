@@ -65,17 +65,23 @@
     const safety = amt('safety') + flare;
     const sur = r.lines.filter(l => l.kind === 'surcharge');
     const surAmt = sur.reduce((s, l) => s + l.amount, 0);
-    const crane = amt('crane') + amt('craneOver') + amt('chem');
-    const winch = amt('winch'), dolly = amt('dolly'), storage = amt('storage');
+    // 복수 렉카 투입 — 추가 렉카의 구난장비·윈치 금액은 각각 구난장비사용료·윈치사용료 칸에 합친다
+    const xs = r.lines.filter(l => /^x(crane|winch)\d+$/.test(l.key));
+    const xCrane = xs.filter(l => l.key.indexOf('xcrane') === 0).reduce((t, l) => t + l.amount, 0);
+    const xWinch = xs.filter(l => l.key.indexOf('xwinch') === 0).reduce((t, l) => t + l.amount, 0);
+    const mu = S.multi && S.multi.on && xs.length ? S.multi : null;
+    const multiNote = mu ? `복수 렉카 ${xs.length + 1}대 투입 · 사유: ${(xs[0].sub.split('사유: ')[1] || '')}` : '';
+    const crane = amt('crane') + amt('craneOver') + amt('chem') + xCrane;
+    const winch = amt('winch') + xWinch, dolly = amt('dolly'), storage = amt('storage');
     const sub1 = fare + lower + safety + surAmt, sub2 = crane + winch + dolly + storage;
     const real = r.lines.filter(l => l.kind === 'real');
     const realSum = real.reduce((s, l) => s + l.amount, 0);
     return {
       r, ret, tierName: F.TIERS[i].name, km: A.km(), fare, lower, safety, flare, hasSafety: !!L.safety, surAmt,
       surNames: sur.map(l => l.label.replace('할증 · ', '') + '(' + l.sub.split('%')[0] + '%)'),
-      rateSum: r.rateSum, crane, hasCrane: !!L.crane, winch, dolly, storage, sub1, sub2, real, realSum,
+      rateSum: r.rateSum, crane, hasCrane: !!L.crane || xCrane > 0, multiNote, winch, dolly, storage, sub1, sub2, real, realSum,
       claim: sub1 + sub2, craneHours: S.craneHours, storageDays: S.storageDays, hasStorage: !!L.storage,
-      has: { lower: !!L.lower || ret, winch: !!L.winch, dolly: !!L.dolly }
+      has: { lower: !!L.lower || ret, winch: !!L.winch || xWinch > 0, dolly: !!L.dolly }
     };
   }
 
@@ -274,13 +280,16 @@
       opts(TX + w + 14, ya, ['전복', '전도', '추락'], P_.craneState ? [P_.craneState] : []);
       circ(OX, yb, M.hasCrane);
       const w2 = lab('사용시간 :', TX, yb, 33);
-      if (M.hasCrane) tx(M.craneHours + '시간', TX + w2 + 16, yb + 1, { size: 33, w: 700, color: '#000' });
+      if (M.hasCrane) {
+        const hw = tx(M.craneHours + '시간', TX + w2 + 16, yb + 1, { size: 33, w: 700, color: '#000' });
+        if (M.multiNote) tx(M.multiNote, TX + w2 + 16 + hw + 22, yb + 1, { size: 26, w: 700, color: '#000', maxW: RX - (TX + w2 + 16 + hw + 22) });
+      }
       else ln(TX + w2 + 12, yb + 17, TX + w2 + 230, yb + 17, 2);
       money('crane', M.crane);
     }
     // 윈치사용료
     name('winch', '윈치사용료', '(구난장비 사용료의 40%)');
-    textLine(mid('winch'), '작업내용 :', P_.winchNote || (M.winch ? '전도·전복·추락·도로이탈 구난' : ''), M.has.winch); money('winch', M.winch);
+    textLine(mid('winch'), '작업내용 :', [P_.winchNote || (M.winch ? '전도·전복·추락·도로이탈 구난' : ''), (M.multiNote && !M.hasCrane) ? M.multiNote : ''].filter(Boolean).join(' · '), M.has.winch); money('winch', M.winch);
     // 견인장비사용료(돌리)
     name('dolly', '견인장비사용료', '(돌리)');
     lineAt(mid('dolly'), '적용기준 :', M.has.dolly, (x, y) => opts(x + 14, y, ['4륜', '전륜', '후륜', '전자브레이크'], P_.dolly));

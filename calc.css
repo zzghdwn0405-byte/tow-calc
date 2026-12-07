@@ -427,3 +427,20 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .geob[data-geo="loc"]{background:var(--ink);color:var(--ink-on)}
 .geob:disabled{opacity:.6}
 .geob:active{transform:scale(.98)}
+
+/* 복수 렉카 투입 */
+.msub{margin-right:0}
+.mwarn{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--bg2,rgba(0,0,0,.05));font-size:13.5px;font-weight:500;line-height:1.6;color:var(--ink2)}
+.mwarn b{color:var(--ink);font-weight:800}
+.mn{min-width:74px;text-align:center;font-size:30px;font-weight:800}
+.mn span{font-size:16px;font-weight:600;margin-left:3px}
+.mrig{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.mrig b{flex:0 0 100%;font-size:14px;font-weight:700;color:var(--ink2)}
+.mlb{margin-top:18px}
+.mlb.need{color:#C0392B}
+.mreasons{display:flex;flex-direction:column;gap:8px}
+.mr{min-height:56px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line2);background:transparent;text-align:left;font-size:15px;font-weight:700;line-height:1.4;color:var(--ink2)}
+.mr[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--ink-on)}
+.mtx{display:block;margin-top:12px}
+.mtx span{display:block;margin-bottom:6px;font-size:13.5px;font-weight:700;color:var(--ink2)}
+.mtx input{width:100%;box-sizing:border-box;min-height:52px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line2);background:transparent;font-size:16px;color:var(--ink)}

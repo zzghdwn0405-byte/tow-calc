@@ -86,5 +86,24 @@ eq('I 거리 없으면 실비만', total({ tier: 1, toll: 3000 }), 3000);
 eq('I2 거리 없으면 need 안내', F.calc({ tier: 1 }).need, '거리를 입력하세요');
 eq('J 잘못된 톤급은 범위로 보정', F.calc({ tier: 9, km: 10 }).tier, 5);
 
+/* ── 윈치·구난장비 중복 / 복수 렉카 투입 (요금표 적용기준 다-(5)) ── */
+const CR = F.EXTRA.crane, WN = F.EXTRA.winch;
+eq('K 승용은 크레인+윈치 동시 청구 불가(윈치 줄 제외)', lineOf(F.calc({ passenger: true, km: 10, crane: true, winch: true }), 'winch'), undefined);
+eq('K2 1구간 화물도 동시 청구 불가', lineOf(F.calc({ tier: 1, km: 10, crane: true, winch: true }), 'winch'), undefined);
+eq('K3 2구간 이상은 크레인+윈치 각각 청구', total({ tier: 2, km: 10, crane: true, winch: true }), 100300 + CR[1] + WN[1]);
+eq('K4 승용 윈치만은 청구', total({ passenger: true, km: 10, winch: true }), 72200 + WN[0]);
+const mu = (o) => Object.assign({ on: true, n: 1, rigs: ['crane', 'crane', 'crane'], reason: 'narrow', reasonText: '' }, o);
+eq('L 복수 렉카: 추가 렉카 1대(크레인) 금액', total({ tier: 3, km: 10, crane: true, multi: mu({}) }), 128000 + CR[2] + CR[2]);
+eq('L2 복수 렉카: 추가 렉카 윈치만은 40% 구간 금액', total({ tier: 3, km: 10, crane: true, multi: mu({ rigs: ['winch'] }) }), 128000 + CR[2] + WN[2]);
+eq('L3 복수 렉카: 추가 2대(윈치, 크레인)', total({ tier: 3, km: 10, multi: mu({ n: 2, rigs: ['winch', 'crane'], reason: 'fall' }) }), 128000 + WN[2] + CR[2]);
+eq('L4 복수 렉카: 사유 없으면 금액 안 들어감', total({ tier: 3, km: 10, crane: true, multi: mu({ reason: '' }) }), 128000 + CR[2]);
+eq('L5 「그 밖에」는 내용이 없으면 안 들어감', total({ tier: 3, km: 10, crane: true, multi: mu({ reason: 'other', reasonText: '  ' }) }), 128000 + CR[2]);
+eq('L6 「그 밖에」 내용이 있으면 들어가고 줄에 사유 표시', (F.calc({ tier: 3, km: 10, multi: mu({ reason: 'other', reasonText: '갯벌 인양' }) }).lines.find(l => l.key === 'xcrane1') || {}).sub.includes('갯벌 인양'), true);
+eq('L7 복수 렉카를 꺼 두면 영향 없음', total({ tier: 3, km: 10, crane: true, multi: mu({ on: false }) }), 128000 + CR[2]);
+eq('L8 복수 렉카는 할증 기준에 안 들어감', total({ tier: 3, km: 10, surcharge: { night: true }, multi: mu({}) }), 128000 + F.round100(128000 * .3) + CR[2]);
+eq('L9 사유 안내 문구가 notes 에 항상 들어감', F.calc({ tier: 3, km: 10, multi: mu({}) }).notes.some(n => n.includes('부당청구')), true);
+eq('L10 승용도 복수 렉카 가능(1구간 금액)', total({ passenger: true, km: 10, multi: mu({}) }), 72200 + CR[0]);
+eq('L11 회차(견인 안 함)에서는 복수 렉카 무시', total({ tier: 3, mode: 'return', multi: mu({}) }), total({ tier: 3, mode: 'return' }));
+
 console.log(`견인비 계산기 검증 — 통과 ${pass} / 실패 ${fail}`);
 process.exit(fail ? 1 : 0);

@@ -91,10 +91,18 @@
     return rowFor(di.upto)[tier - 1] + di.over * OVER_PER_10KM[tier - 1];
   };
 
+  /* 복수 렉카 투입 사유(요금표 적용기준: 구난장비 중복 사용 — 복수 렉카차량) */
+  const MULTI_REASONS = {
+    narrow: { label: '농로·수로 등 협소한 도로 — 대형 렉카 진입 불가', short: '협소한 도로(농로·수로 등)로 대형 렉카 진입 불가' },
+    fall:   { label: '차량 추락 등 고공 구난 — 렉카 전복 등 안전사고 우려', short: '추락 등 고공 구난, 렉카 전복 등 안전사고 우려' },
+    other:  { label: '그 밖에 위와 같은 수준으로 2대 이상이 불가피', short: '' }
+  };
+
   /* 입력 → 줄별 내역과 합계
      input: { passenger, tier, mode:'tow'|'return', km,
               lower, dolly, safety, flare, crane, craneHours, winch, chem, storage, storageDays,
-              surcharge:{id:true}, ferry, toll, other } */
+              surcharge:{id:true}, ferry, toll, other,
+          multi:{ on, n(추가 렉카 수 1~3), rigs:['crane'|'winch',…], reason:'narrow'|'fall'|'other', reasonText } } */
   function calc(input) {
     const inp = input || {};
     const passenger = !!inp.passenger;
@@ -142,8 +150,30 @@
           }
           if (inp.chem) add('chem', '화학물질 구난 가산(최대)', `구난장비사용료 ${won(craneFee)}의 30%`, round100(craneFee * CHEM_RATE), 'extra');
         }
+        /* 단독 렉카가 크레인과 윈치를 함께 쓰면 각각 청구할 수 있지만, 승용·12인승 이하 승합과 1구간(2.5톤 미만)은 중복 사용을 인정하지 않는다 */
+        const noBoth = passenger || tier === 1;
         if (inp.winch) {
-          add('winch', '윈치사용료', '전도·전복·추락·도로이탈 구난', EXTRA.winch[i], 'extra');
+          if (inp.crane && noBoth) notes.push('승용·12인승 이하 승합과 1구간(2.5톤 미만)은 구난장비(크레인)와 윈치를 함께 청구할 수 없어 윈치사용료를 뺐습니다. 윈치만 쓴 경우에는 구난장비 항목을 끄세요.');
+          else add('winch', '윈치사용료', '전도·전복·추락·도로이탈 구난', EXTRA.winch[i], 'extra');
+        }
+        /* 복수 렉카 투입 — 피견인차 1대에 렉카 2대 이상이 구난장비를 쓴 경우. 아래 3가지 작업 상황에만 구난장비사용료 중복 청구를 인정한다.
+           추가 렉카마다 크레인(구난장비사용료) 또는 윈치(구난장비사용료의 40%) 1건씩. 견인운임·하체작업비·할증은 피견인차 1대 기준이라 다시 더하지 않는다. */
+        const mu = inp.multi;
+        if (mu && mu.on) {
+          const reasonText = MULTI_REASONS[mu.reason] ? (mu.reason === 'other' ? String(mu.reasonText || '').trim().slice(0, 40) : MULTI_REASONS[mu.reason].short) : '';
+          const n = int(mu.n || 1, 1, 3);
+          if (!reasonText) notes.push('복수 렉카 투입은 사유를 고른 뒤에 금액이 들어가요.' + (mu.reason === 'other' ? ' 「그 밖에」는 내용을 적어야 해요.' : ''));
+          else {
+            const rigs = Array.isArray(mu.rigs) ? mu.rigs : [];
+            for (let k = 1; k <= n; k++) {
+              const winchOnly = rigs[k - 1] === 'winch';
+              const why = `추가 렉카 ${k} · 사유: ${reasonText}`;
+              if (winchOnly) add('xwinch' + k, `윈치사용료 (추가 렉카 ${k})`, why, EXTRA.winch[i], 'extra');
+              else add('xcrane' + k, `구난장비사용료 (추가 렉카 ${k})`, `크레인 등 · 기본 ${CRANE_BASE_HOURS}시간 · ${why}`, EXTRA.crane[i], 'extra');
+            }
+            notes.push(`복수 렉카 투입은 피견인차 1대에 렉카 ${n + 1}대가 작업한 경우입니다. 추가 렉카의 기본 ${CRANE_BASE_HOURS}시간 초과분은 「금액 수정」으로 조정하세요.`);
+          }
+          notes.push('복수 렉카 중복 청구는 ① 농로·수로 등 협소한 도로라 대형 렉카가 못 들어가 중소형 렉카 2대 이상으로 작업한 경우, ② 차량 추락 등 고공 구난에서 렉카 전복 같은 안전사고 우려로 2대 이상 투입한 경우, ③ 이에 준해 2대 이상이 불가피한 경우에만 인정돼요. 실제 작업 상황과 다르면 부당청구가 될 수 있으니, 2대가 함께 작업한 사진을 남겨 두세요(권장).');
         }
         if (inp.storage) {
           const days = int(inp.storageDays || 1, 1, 365);
@@ -177,7 +207,7 @@
     return { tier, passenger, mode, lines, notes, need, total, rateSum };
   }
 
-  const api = { TIERS, FARE_ROWS, OVER_PER_10KM, EXTRA, FLARE, CRANE_BASE_HOURS, STORAGE_MAX, SURCHARGES, round100, distanceInfo, fareOf, calc, won };
+  const api = { MULTI_REASONS, TIERS, FARE_ROWS, OVER_PER_10KM, EXTRA, FLARE, CRANE_BASE_HOURS, STORAGE_MAX, SURCHARGES, round100, distanceInfo, fareOf, calc, won };
   root.TowFee = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

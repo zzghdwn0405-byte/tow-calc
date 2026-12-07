@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v11';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const APP_VERSION = 'v12';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;
@@ -11,14 +11,16 @@
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, ferry: '', toll: '', other: '', ov: {}
+    surcharge: {}, ferry: '', toll: '', other: '', ov: {},
+    multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' }
   };
   let editAmt = false;
   const fresh = () => JSON.parse(JSON.stringify({
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, ferry: '', toll: '', other: '', ov: {}
+    surcharge: {}, ferry: '', toll: '', other: '', ov: {},
+    multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' }
   }));
 
   const tierNo = () => (S.passenger ? 1 : S.tier);
@@ -55,10 +57,26 @@
       <label class="num"><input id="${id}" type="text" inputmode="numeric" aria-label="${label}"><span>${unit}</span></label>
       <button type="button" class="stp" data-hstep="${id}:1" aria-label="늘리기">+</button></div>
       <p class="hint" data-hint="${id}"></p></div>`;
+  /* 복수 렉카 투입 — 같은 차 1대에 렉카 2대 이상이 구난장비를 쓴 경우(요금표 적용기준). 사유를 꼭 골라야 금액이 들어간다 */
+  function multiHtml() {
+    const R = F.MULTI_REASONS;
+    const body = `<div class="sub msub" data-sub="multi" hidden>
+      <p class="mwarn"><b>인정되는 경우에만 쓰세요.</b> 농로·수로 등 협소한 도로, 추락 등 고공 구난의 안전사고 우려, 그에 준해 2대 이상이 불가피한 작업에만 인정돼요. 실제와 다르면 부당청구가 될 수 있어요. 2대가 함께 작업한 사진을 남겨 두세요(권장).</p>
+      <span class="lbl">추가로 투입한 렉카 (처음 렉카는 빼고)</span>
+      <div class="dist"><button type="button" class="stp" data-mn="-1" aria-label="줄이기">−</button>
+      <span class="mn"><b id="multiN">1</b><span>대</span></span>
+      <button type="button" class="stp" data-mn="1" aria-label="늘리기">+</button></div>
+      <div id="multiRigs"></div>
+      <span class="lbl mlb">사유 (꼭 고르세요)</span>
+      <div class="mreasons">${Object.keys(R).map(k => `<button type="button" class="mr" data-reason="${k}" aria-pressed="false">${R[k].label}</button>`).join('')}</div>
+      <label class="mtx" id="multiTxW" hidden><span>내용을 적어 주세요</span><input id="multiText" type="text" maxlength="40" placeholder="예) 갯벌에 빠져 렉카 1대로는 인양 불가"></label>
+    </div>`;
+    return toggleRow('multi', '복수 렉카 투입', '같은 차 1대에 렉카 2대 이상 · 구난장비사용료 중복 청구', body).replace('data-price="multi"></span>', 'data-price="multi"></span>');
+  }
   function buildLists() {
     $('#extras').innerHTML = EXTRAS.map(e => toggleRow(e.k, e.label, e.sub,
       e.sub2 === 'hours' ? stepperHtml('craneHours', 1, '시간', '총 작업 시간 (기본 4시간 포함)')
-        : e.sub2 === 'days' ? stepperHtml('storageDays', 1, '일', '보관 일수 (72시간 초과분, 24시간 = 1일)') : '')).join('');
+        : e.sub2 === 'days' ? stepperHtml('storageDays', 1, '일', '보관 일수 (72시간 초과분, 24시간 = 1일)') : '')).join('') + multiHtml();
     const row = s => toggleRow('s:' + s.id, s.label, s.desc);
     $('#surs').innerHTML = F.SURCHARGES.filter(s => !s.hazard).map(row).join('')
       + `<details class="rare" id="rareSur"><summary>그 밖의 할증 <small>위험물·화약류·방사선</small><em id="rareCnt"></em></summary>${F.SURCHARGES.filter(s => s.hazard).map(row).join('')}</details>`;
@@ -85,7 +103,8 @@
       lower: S.lower, safety: S.safety, flare: S.flare, dolly: S.dolly,
       crane: S.crane, craneHours: S.craneHours, chem: S.crane && S.chem, winch: S.winch,
       storage: S.storage, storageDays: S.storageDays,
-      surcharge: S.surcharge, ferry: S.ferry, toll: S.toll, other: S.other
+      surcharge: S.surcharge, ferry: S.ferry, toll: S.toll, other: S.other,
+      multi: S.multi
     };
   }
 
@@ -145,6 +164,22 @@
     $('[data-hint="craneHours"]').textContent = S.passenger
       ? '승용·12인승 이하 승합은 기본 4시간만 인정 — 초과 사용료를 청구할 수 없습니다.'
       : `기본 4시간 초과 시 1시간마다 ${won(F.EXTRA.craneOver[I()])}`;
+    // 복수 렉카
+    {
+      const M = S.multi, row = $('[data-row="multi"]');
+      $('[data-t="multi"]').checked = !!M.on;
+      row.classList.toggle('on', !!M.on);
+      $('[data-price="multi"]').textContent = M.on ? '+' + M.n + '대' : '';
+      $('[data-sub="multi"]').hidden = !M.on;
+      $('#multiN').textContent = M.n;
+      $('#multiRigs').innerHTML = Array.from({ length: M.n }, (_, k) => `<div class="mrig"><b>추가 렉카 ${k + 1}</b>
+        <button type="button" class="chip" data-rig="${k}:crane" aria-pressed="${M.rigs[k] !== 'winch'}">크레인 ${won(F.EXTRA.crane[I()])}</button>
+        <button type="button" class="chip" data-rig="${k}:winch" aria-pressed="${M.rigs[k] === 'winch'}">윈치만 ${won(F.EXTRA.winch[I()])}</button></div>`).join('');
+      $$('[data-reason]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.reason === M.reason)));
+      $('#multiTxW').hidden = M.reason !== 'other';
+      if (document.activeElement !== $('#multiText')) $('#multiText').value = M.reasonText;
+      $('.msub .lbl.mlb').classList.toggle('need', !M.reason);
+    }
     $('[data-hint="storageDays"]').textContent = `1일 ${won(F.EXTRA.storage[I()])} · 최대 ${won(F.STORAGE_MAX)}`;
     F.SURCHARGES.forEach(s => {
       const row = $(`[data-row="s:${s.id}"]`);
@@ -207,6 +242,9 @@
         S.km = n ? String(Math.round(n * 10) / 10) : '';
         $('#km').value = S.km; update(); return;
       }
+      if (t.dataset.mn) { S.multi.n = Math.max(1, Math.min(3, S.multi.n + (+t.dataset.mn))); update(); return; }
+      if (t.dataset.rig) { const [k, v] = t.dataset.rig.split(':'); S.multi.rigs[+k] = v; update(); return; }
+      if (t.dataset.reason) { S.multi.reason = t.dataset.reason; update(); return; }
       if (t.dataset.hstep) {
         const [id, d] = t.dataset.hstep.split(':');
         if (id === 'craneHours') S.craneHours = Math.max(1, Math.min(240, (+S.craneHours || 4) + (+d)));
@@ -216,6 +254,7 @@
     });
     $('#km').addEventListener('input', e => { baseChanged(); S.km = cleanKm(e.target.value); e.target.value = S.km; update(); });
     $('#craneHours').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.craneHours = +v || 4; update2(); });
+    $('#multiText').addEventListener('input', e => { S.multi.reasonText = e.target.value.slice(0, 40); update(); });
     $('#storageDays').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.storageDays = +v || 1; update2(); });
     $$('[data-real]').forEach(inp => inp.addEventListener('input', e => {
       S[inp.dataset.real] = cleanInt(e.target.value, 9); e.target.value = S[inp.dataset.real]; update();
@@ -223,7 +262,8 @@
     $('#form').addEventListener('change', e => {
       const k = e.target && e.target.dataset && e.target.dataset.t;
       if (!k) return;
-      if (k.indexOf('s:') === 0) S.surcharge[k.slice(2)] = e.target.checked;
+      if (k === 'multi') S.multi.on = e.target.checked;
+      else if (k.indexOf('s:') === 0) S.surcharge[k.slice(2)] = e.target.checked;
       else S[k] = e.target.checked;
       update();
     });
