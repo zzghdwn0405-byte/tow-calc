@@ -18,5 +18,5 @@ window.TC_BRAND = {
   licenseId: '',
   support: '',
   geo: 'kr',
-  kakaoKey: ''
+  kakaoKey: '4c211b46db7ad1e02e52e1133b6509b9'
 };
