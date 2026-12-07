@@ -226,11 +226,11 @@ html.doc-open,html.doc-open body{overflow:hidden}
 }
 #printArea{display:none}
 @media print{
-  @page{size:A4;margin:0}
+  @page{size:A5;margin:0}
   html,body{background:#fff!important;padding:0!important;margin:0!important;overflow:visible!important}
   body>*{display:none!important}
   body>#printArea{display:block!important}
-  #printImg{display:block;width:210mm;height:297mm}
+  #printImg{display:block;width:148mm;height:210mm}
 }
 
 .dclear{display:block;width:100%;min-height:54px;margin:4px 0 10px;border-radius:14px;border:1.5px solid var(--line2);background:transparent;font-size:15px;font-weight:700;color:var(--ink2)}
@@ -261,3 +261,40 @@ html.tr-open,html.tr-open body{overflow:hidden}
 .tr-ask .tr-go{background:#F7C600;color:#14191C}
 .tr-ask .tr-later{background:transparent;color:var(--ink-on);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4)}
 :root[data-theme="dark"] .tr-ask .tr-later{box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.3)}
+
+/* ── 구난동의서 ── */
+.btn.wide.alt{background:var(--ink);border-color:var(--ink);color:var(--ink-on)}
+.cs-warn{margin:0 0 10px;padding:12px 14px;border-radius:12px;background:var(--hivis);color:var(--hivis-ink);font-size:14.5px;font-weight:700;line-height:1.5}
+.cs-ok{margin:0 0 10px;padding:12px 14px;border-radius:12px;background:var(--sheet);box-shadow:inset 0 0 0 2px var(--sign);color:var(--ink);font-size:14.5px;font-weight:700;line-height:1.5}
+.cs-warn[hidden],.cs-ok[hidden]{display:none}
+#cs .btn.wide{margin-bottom:12px;width:100%}
+.csign{z-index:55}
+.csign .dact.two,.dact.two{grid-template-columns:1fr 2fr}
+.cs-amt{display:grid;gap:2px;margin:0 0 10px;padding:14px 18px;border-radius:16px;background:var(--sign);color:var(--sign-ink)}
+.cs-amt span{font-size:14px;font-weight:600;color:var(--sign-dim)}
+.cs-amt small{margin-left:6px;font-size:12.5px;font-weight:500}
+.cs-amt b{font-size:46px;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.15}
+.cs-amt em{font-style:normal;font-size:14px;font-weight:600;color:var(--sign-ink);overflow-wrap:anywhere}
+.cs-amt em[hidden]{display:none}
+.cs-lines{margin:0 0 12px;padding:4px 16px;border-radius:14px;background:var(--sheet);box-shadow:var(--shadow)}
+.cs-lines div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px dotted var(--line2);font-size:15px;font-weight:600}
+.cs-lines div:last-child{border-bottom:0}
+.cs-lines small{display:block;font-size:12.5px;font-weight:500;color:var(--ink3)}
+.cs-lines b{flex:none;font-variant-numeric:tabular-nums}
+.cs-lines .surcharge b{color:var(--ink)}
+.cs-ck{position:relative;display:flex;gap:14px;align-items:flex-start;min-height:72px;margin:0 0 10px;padding:14px 16px;border-radius:14px;background:var(--sheet);box-shadow:var(--shadow);font-size:16.5px;font-weight:700;line-height:1.5;letter-spacing:-.02em}
+.cs-ck input{position:absolute;opacity:0;width:44px;height:44px;left:12px;top:12px;margin:0}
+.cs-ck .ckb{flex:none;width:40px;height:40px;border-radius:11px;border:2.5px solid var(--line2);display:grid;place-items:center}
+.cs-ck input:checked + .ckb{background:var(--ink);border-color:var(--ink)}
+.cs-ck input:checked + .ckb::after{content:'';width:20px;height:11px;border-left:4px solid var(--ink-on);border-bottom:4px solid var(--ink-on);transform:rotate(-45deg) translate(1px,-2px)}
+.cs-ck input:focus-visible + .ckb{outline:3px solid var(--ink);outline-offset:2px}
+.cs-ck small{display:block;margin-top:4px;font-size:12.5px;font-weight:500;color:var(--ink3);line-height:1.5}
+.cs-who{padding-bottom:6px}
+.cs-pad{position:relative;margin:4px 0 8px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 2.5px var(--ink);overflow:hidden}
+.cs-pad canvas{display:block;width:100%;touch-action:none;cursor:crosshair}
+.cs-ph{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:17px;font-weight:600;color:#9aa0a4}
+.cs-ph[hidden]{display:none}
+.cs-redo{position:absolute;right:8px;top:8px;min-height:44px;padding:0 16px;border:1.5px solid #14191C;border-radius:999px;background:#fff;color:#14191C;font-size:14px;font-weight:700}
+html.doc-open .toast{bottom:calc(104px + env(safe-area-inset-bottom))}
+.cs-ck .cst{word-break:keep-all}
+.cs-lines span,.cs-amt em{word-break:keep-all}

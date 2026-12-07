@@ -7,7 +7,7 @@
   if (!A || !F) return;
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
-  const W = 2480, H = 3508, K = W / 1748;          // A4 @300dpi, 양식 기준 좌표 → 픽셀 배율
+  const W = 2480, H = 3508, K = W / 1748;          // A4 비율(= A5 와 같은 비율) 고해상도 캔버스, 양식 기준 좌표 → 픽셀 배율
   const FONT = "'Pretendard','Noto Sans CJK KR','Malgun Gothic',-apple-system,sans-serif";
   const num = n => Number(n).toLocaleString('ko-KR');
 
@@ -28,7 +28,7 @@
       ['dolly', '돌리 적용 기준', 'chk', ['4륜', '전륜', '후륜', '전자브레이크']],
       ['storeIn', '보관 입고 일시', 'dt']] },
     { id: 'g4', title: '공급자 (우리 회사)', hint: '한 번 적어 두면 이 폰에 저장돼서 다음에도 그대로 나와요.', f: [
-      ['sName', '상호', 'text', '', true], ['sRep', '대표자', 'text', '', true], ['sReg', '등록번호', 'text', '000-00-00000', true],
+      ['sName', '상호', 'text', '', true], ['sRep', '대표자', 'text', '', true], ['sReg', '사업자번호', 'text', '000-00-00000', true],
       ['sAddr', '사업장 소재지', 'text', '', true], ['sBiz', '업태', 'text', '', true], ['sItem', '종목', 'text', '', true],
       ['sTel', '연락처', 'tel', '', true], ['account', '계좌번호 (은행 포함)', 'text', '', true]] }
   ];
@@ -101,7 +101,7 @@
       return c.measureText(s).width;
     };
     const lab = (s, x, y, size) => tx(s, x, y, { size: size || 33, w: 400, color: '#222' });
-    const val = (s, x1, x2, y, size) => tx(s, x1 + 8, y, { size: size || 35, w: 700, maxW: x2 - x1 - 14, color: '#000' });
+    const val = (s, x1, x2, y, size) => tx(s, (x1 + x2) / 2, y, { size: size || 35, w: 700, maxW: x2 - x1 - 14, color: '#000', align: 'center' });   // 적어 넣는 값은 칸 가운데에 맞춘다
     const circ = (x, y, on) => {
       c.lineWidth = 2.4; c.beginPath(); c.arc(x, y, 11, 0, 7); c.stroke();
       if (on) { c.beginPath(); c.arc(x, y, 6.4, 0, 7); c.fillStyle = '#111'; c.fill(); }
@@ -161,7 +161,7 @@
       const w = lab(label, x1 + 16, mid, 29);
       val(value, x1 + 16 + w + 4, x2 - 4, mid, 31);
     };
-    cell(1098.5, X1, 0, '등록번호', P_.sReg);
+    cell(1098.5, X1, 0, '사업자번호', P_.sReg);
     cell(1098.5, 1390, 1, '상 호', P_.sName); cell(1390, X1, 1, '대표자', P_.sRep, true);
     cell(1098.5, X1, 2, '사업장소재지', P_.sAddr);
     cell(1098.5, 1479, 3, '업 태', P_.sBiz); cell(1479, X1, 3, '종 목', P_.sItem, true);
@@ -219,7 +219,8 @@
       if (sub) { tx(t, 325, mid(k) - 14, { size: 37, w: 800, align: 'center', maxW: 270 }); tx(sub, 325, mid(k) + 22, { size: 27, w: 400, align: 'center', color: '#222', maxW: 270 }); }
       else tx(t, 325, mid(k), { size: 37, w: 800, align: 'center', maxW: 270 });
     };
-    const money = (k, v, bold) => { if (v) tx(num(v), cx[4] - 22, mid(k) + 1, { size: bold ? 42 : 39, w: 800, align: 'right', color: '#000' }); };
+    const MX = (cx[3] + cx[4]) / 2;   // 금액 칸 가운데
+    const money = (k, v, bold) => { if (v) tx(num(v), MX, mid(k) + 1, { size: bold ? 42 : 39, w: 800, align: 'center', color: '#000' }); };
     const OX = 506, TX = 530, RX = cx[3] - 24;
     const lineAt = (y, label, on, after) => { circ(OX, y, on); const w = lab(label, TX, y, 33); if (after) after(TX + w, y); };
     const fillIn = (x, y, v, minW, tail) => {   // 밑줄 + 값
@@ -302,7 +303,7 @@
       const parts = M.real.map(l => l.label + ' ' + num(l.amount)).join(' · ');
       tx('실비 포함 총액', 331, mid('real') + 1, { size: 33, w: 800, align: 'center', maxW: 270 });
       tx(parts + ' (실비는 할증 없음)', cx[2] + 24, mid('real') + 1, { size: 30, w: 500, color: '#222', maxW: cx[3] - cx[2] - 48 });
-      tx(num(M.r.total), cx[4] - 22, mid('real') + 1, { size: 42, w: 800, align: 'right', color: '#000' });
+      tx(num(M.r.total), MX, mid('real') + 1, { size: 42, w: 800, align: 'center', color: '#000' });
     }
 
     /* 아래 */
@@ -321,10 +322,10 @@
     s('%PDF-1.4\n%âãÏÓ\n');
     off[1] = len; s('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
     off[2] = len; s('2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
-    off[3] = len; s('3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n');
+    off[3] = len; s('3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 419.53 595.28]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n');
     off[4] = len; s('4 0 obj\n<</Type/XObject/Subtype/Image/Width ' + w + '/Height ' + h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + jpg.length + '>>\nstream\n');
     push(jpg); s('\nendstream\nendobj\n');
-    const content = 'q 595.28 0 0 841.89 0 0 cm /Im0 Do Q';
+    const content = 'q 419.53 0 0 595.28 0 0 cm /Im0 Do Q';
     off[5] = len; s('5 0 obj\n<</Length ' + content.length + '>>\nstream\n' + content + '\nendstream\nendobj\n');
     const xref = len;
     s('xref\n0 6\n0000000000 65535 f \n');
@@ -343,10 +344,10 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
-  async function deliver(blob, name) {
+  async function deliver(blob, name, title) {
     const file = new File([blob], name, { type: blob.type });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: '견인 요금 표준계산서' }); return 'shared'; }
+      try { await navigator.share({ files: [file], title: title || '견인 요금 표준계산서' }); return 'shared'; }
       catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
     }
     download(blob, name); return 'saved';
@@ -422,6 +423,7 @@
       clearTimeout(armed); armed = 0; clr.textContent = '이번 건 정보 지우기'; clr.classList.remove('armed');
       ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
       P.date = today(); save(); sync(); repaint();
+      (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });   // 구난동의서 등 같은 건의 다른 서류도 함께 비운다
       A.toast('이번 건 정보를 지웠습니다 (회사·견인차 정보는 그대로)');
     });
   }
@@ -470,7 +472,7 @@
     img.src = url;
   }
 
-  window.TowDoc = { open, close, draw, model, P };
+  window.TowDoc = { open, close, draw, model, P, save, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();
