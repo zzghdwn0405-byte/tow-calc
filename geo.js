@@ -27,10 +27,23 @@
     return out.length >= 4 ? out : '';
   }
 
-  function position() {
+  /* 위치는 한 번 읽고 끝내지 않고 최대 12초 동안 계속 받아서 가장 정확한 값을 쓴다.
+     (처음 값은 기지국·와이파이로 잡은 부정확한 위치일 때가 많다. 오차가 30m 이하가 되면 바로 끝낸다.) */
+  function position(onTick) {
     return new Promise((res, rej) => {
       if (!navigator.geolocation) { rej({ code: 0 }); return; }
-      navigator.geolocation.getCurrentPosition(p => res(p.coords), e => rej(e), { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+      let best = null, done = false, id = null, timer = 0;
+      const stop = () => { clearTimeout(timer); if (id != null) { try { navigator.geolocation.clearWatch(id); } catch (e) {} } };
+      const finish = () => { if (done) return; done = true; stop(); if (best) res(best); else rej({ code: 3 }); };
+      id = navigator.geolocation.watchPosition(p => {
+        if (done) return;
+        const c = p.coords;
+        if (!best || c.accuracy < best.accuracy) best = { latitude: c.latitude, longitude: c.longitude, accuracy: c.accuracy };
+        if (onTick) onTick(best.accuracy);
+        if (best.accuracy <= 30) finish();
+      }, e => { if (!done && e && e.code === 1) { done = true; stop(); rej(e); } },   // 권한 거부는 바로 끝, 그 밖의 오류는 시간 안에 다시 잡히길 기다린다
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      timer = setTimeout(finish, 12000);
     });
   }
   async function reverse(lat, lon) {
@@ -55,22 +68,27 @@
     return true;
   }
 
+  const LOW = 300;   // 오차가 이보다 크면 주소를 넣지 않는다(엉뚱한 주소가 서류에 들어가는 걸 막음)
+  const mapUrl = (lat, lon) => 'https://maps.google.com/?q=' + lat + ',' + lon;
   async function fromHere(btn) {
     if (busy) return;
-    busy = true; const label = btn.textContent; btn.textContent = '위치 찾는 중…'; btn.disabled = true;
+    busy = true; const label = btn.textContent; btn.disabled = true; btn.textContent = '위치 찾는 중…';
     try {
       let c;
-      try { c = await position(); }
+      try { c = await position(acc => { btn.textContent = '위치 찾는 중… 오차 ' + Math.round(acc) + 'm'; }); }
       catch (e) {
-        toast(e && e.code === 1 ? '위치 권한이 꺼져 있어요. 폰 설정에서 이 앱(브라우저)의 위치를 허용해 주세요' : '위치를 못 찾았어요. 하늘이 트인 곳에서 다시 눌러 주세요');
+        toast(e && e.code === 1 ? '위치 권한이 꺼져 있어요. 폰 설정에서 이 앱(브라우저)의 위치를 「정확한 위치」로 허용해 주세요' : '위치를 못 찾았어요. 하늘이 트인 곳에서 다시 눌러 주세요');
         return;
       }
+      const acc = Math.round(c.accuracy);
+      if (c.accuracy > LOW) { toast('위치 정확도가 낮아요(오차 약 ' + acc + 'm). 하늘이 트인 곳에서 잠시 후 다시 눌러 주세요'); return; }
       let addr = '';
       try { addr = await reverse(c.latitude, c.longitude); } catch (e) { addr = ''; }
       if (!addr) { toast('주소를 못 찾았어요. 인터넷을 확인하거나 직접 적어 주세요'); return; }
       setValue(btn.dataset.for, addr);
-      const acc = c.accuracy && c.accuracy > 100 ? ' (오차 약 ' + Math.round(c.accuracy) + 'm)' : '';
-      toast('현재 위치 근처 주소를 넣었어요. 맞는지 확인하세요' + acc);
+      const row = btn.closest('.geor'), m = row && row.querySelector('[data-geo="map"]');
+      if (m) { m.hidden = false; m.dataset.url = mapUrl(c.latitude, c.longitude); }
+      toast('근처 주소를 넣었어요 (오차 약 ' + acc + 'm)' + (c.accuracy > 100 ? ' — 정확도가 낮으니 꼭 확인하세요' : ' — 맞는지 확인하세요'));
     } finally { busy = false; btn.textContent = label; btn.disabled = false; }
   }
   function company(btn) {
@@ -85,11 +103,14 @@
     if (!on() || (k !== 'from' && k !== 'to')) return '';
     return '<div class="geor">' +
       '<button type="button" class="geob" data-geo="loc" data-for="' + id + '">내 위치로 채우기</button>' +
+      '<button type="button" class="geob" data-geo="map" data-for="' + id + '" hidden>지도로 확인</button>' +
       (k === 'to' ? '<button type="button" class="geob" data-geo="co" data-for="' + id + '">우리 회사</button>' : '') + '</div>';
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-geo]'); if (!b) return;
-    if (b.dataset.geo === 'loc') fromHere(b); else company(b);
+    if (b.dataset.geo === 'loc') fromHere(b);
+    else if (b.dataset.geo === 'map') { if (b.dataset.url) window.open(b.dataset.url, '_blank', 'noopener'); }
+    else company(b);
   });
 
   window.TowGeo = { chips, compose, enabled: on };
