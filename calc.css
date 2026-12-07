@@ -450,3 +450,6 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .rnotes p.rwarn b{font-weight:800}
 .dwarn{margin:0 0 12px;padding:13px 15px;border-radius:12px;border:2px solid var(--ink);background:var(--hivis);color:var(--hivis-ink);font-size:14.5px;font-weight:800;line-height:1.5}
 .dwarn[hidden]{display:none}
+
+/* ── v16: 이미지로 보내기 ── */
+#imgSaveBtn{grid-column:1/-1}
