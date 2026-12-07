@@ -1,4 +1,4 @@
-/* 계산기 첫 화면의 「이미지로 보내기」·「이미지 저장」 — 내역을 영수증 카드 모양 이미지(PNG)로 만든다.
+/* 계산기 첫 화면의 「이미지로 보내기」·「이미지 저장」 — 견인비 영수증을 카드 모양 이미지(PNG)로 만든다.
    공유: Web Share API(files)로 폰의 공유 창을 열어 문자·카톡으로 바로 보낸다. 안 되는 환경은 이미지 파일 저장으로 바꾼다.
    표준계산서·구난동의서의 「스캔본 보내기」와는 별개다(그쪽 파일·서류함 저장은 건드리지 않는다). */
 (function () {
@@ -67,7 +67,7 @@
     // ── 머리띠: 상호·연락처·날짜
     const headH = d.tel ? 216 : 190;
     if (draw) { c.fillStyle = C.head; rr(c, PAD, y, CW, headH, 36, true, true, false, false); c.fill(); }
-    text('견인 요금 내역', L, y + 62, 30, 600, 'rgba(255,255,255,.8)');
+    text('견인비 영수증', L, y + 62, 30, 600, 'rgba(255,255,255,.8)');
     text(d.name, L, y + 128, 56, 800, '#FFFFFF');
     if (d.tel) text(d.tel, L, y + 176, 32, 500, 'rgba(255,255,255,.85)');
     text(d.date, R, y + 62, 30, 600, 'rgba(255,255,255,.8)', 'right');
@@ -105,7 +105,7 @@
     y += 70; rule(y, true); y += 40;
 
     // ── 안내
-    const notes = [footer(d.manual), '현장 안내용 내역이며 세금계산서·영수증이 아닙니다.'];
+    const notes = [footer(d.manual)];
     notes.forEach(n => wrap(n, IW, 26, 500).forEach(ln => { text(ln, W / 2, y + 26, 26, 500, C.ink3, 'center'); y += 38; }));
     y += 34;
     return { bodyTop, bottom: y };
@@ -142,7 +142,7 @@
   const fileName = () => {
     const P = D.P, dt = String(P.date || U.today()).replace(/\D/g, '').slice(0, 8);
     const no = String(P.carNo || '').replace(/[^0-9A-Za-zㄱ-힝]/g, '');
-    return '견인요금내역_' + dt + (no ? '_' + no : '') + '.png';
+    return '견인비영수증_' + dt + (no ? '_' + no : '') + '.png';
   };
   function save(blob, name) {
     const a = document.createElement('a');
@@ -163,9 +163,9 @@
       if (!blob) throw new Error('blob');
       const name = fileName();
       if (share) {
-        const r = await U.deliver(blob, name, '견인 요금 내역');
+        const r = await U.deliver(blob, name, '견인비 영수증');
         if (r === 'saved') A.toast('공유가 안 되는 기기라 이미지로 저장했어요');
-      } else { save(blob, name); A.toast('내역 이미지를 저장했어요'); }
+      } else { save(blob, name); A.toast('영수증 이미지를 저장했어요'); }
     } catch (e) { A.toast('이미지를 만들지 못했어요. 다시 눌러 주세요'); }
     finally { busy = false; }
   }
