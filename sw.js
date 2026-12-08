@@ -77,16 +77,14 @@ function clean(res) {
 }
 
 function networkFirst(req) {
-  // 화면 요청은 모두 앱 메인('./')으로 연다. 단, 공유 시험 페이지(sharetest.html)는 그대로 열어 준다.
-  const nav = req.mode === 'navigate' && !/\/sharetest\.html$/.test(new URL(req.url).pathname);
-  const key = nav ? './' : req;
+  const key = req.mode === 'navigate' ? './' : req;
   return new Promise(resolve => {
     let done = false;
     const finish = r => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
     const fromCache = () => caches.match(key).then(clean);
     const timer = setTimeout(() => { fromCache().then(hit => { if (hit) finish(hit); }); }, 3500);
     // 첫 화면(navigate)도 브라우저 HTTP 캐시를 거치지 않고 서버에 새 것이 있는지 확인한다.
-    fetch(nav ? new Request(key, { cache: 'no-cache' }) : req, nav ? undefined : { cache: 'no-cache' }).then(res => {
+    fetch(req.mode === 'navigate' ? new Request(key, { cache: 'no-cache' }) : req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
       finish(clean(res));
     }).catch(() => fromCache().then(hit => finish(hit || Response.error())));
