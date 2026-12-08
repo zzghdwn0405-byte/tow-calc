@@ -629,15 +629,15 @@
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div id="docPho" class="dpho"></div>
         <div class="dform">
-          <div class="dpaper"><span class="fl">인쇄·PDF 용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 가로 · 계산서 + 산출 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 한 장 · 계산서만</button></div><p class="hint">A4에 인쇄하면 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「스캔본 보내기」는 계산서만 보내요.</p>
+          <div class="dpaper"><span class="fl">인쇄 용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 가로 · 계산서 + 산출 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 한 장 · 계산서만</button></div><p class="hint">A4에 인쇄하면 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「스캔본 보내기」는 계산서만 보내요.</p>
           <span class="fl dcl">인쇄 색상</span><div class="pick" id="docColor" role="group" aria-label="인쇄 색상"><button type="button" data-color="color" aria-pressed="true">컬러</button><button type="button" data-color="bw" aria-pressed="false">흑백</button></div><p class="hint">「흑백」은 파란색을 모두 검정·회색으로 바꿔 흑백 프린터에서도 또렷하게 나와요. PDF와 인쇄에만 적용되고, 미리보기와 스캔본은 그대로예요.</p></div>
-          <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
+          <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 「저장하기」는 보내지 않고 내 서류함에만 보관해요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
           ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
           <button type="button" class="dclear" id="docClear">이번 건 정보 지우기</button>
           <p class="dnote">적어 둔 내용은 이 폰에 저장돼요. 회사 정보와 견인차·작업자는 계속 남고, 이번 건 정보는 위 버튼으로 지울 수 있어요.</p>
         </div>
       </div>
-      <footer class="dact"><button type="button" class="btn" id="docShare">스캔본 보내기</button><button type="button" class="btn ghost" id="docPdf">PDF</button><button type="button" class="btn ghost" id="docPrint">인쇄</button></footer>`;
+      <footer class="dact"><button type="button" class="btn" id="docShare">스캔본 보내기</button><button type="button" class="btn ghost" id="docSave">저장하기</button><button type="button" class="btn ghost" id="docPrint">인쇄</button></footer>`;
     document.body.appendChild(panel);
     const pa = document.createElement('div');
     pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt="">';
@@ -672,7 +672,7 @@
       if (vb) { view = vb.dataset.view; syncView(); paint(); }
     });
     syncPaper();
-    $('#docPdf', panel).addEventListener('click', e => busy(e.currentTarget, '만드는 중…', () => run('pdf')));
+    $('#docSave', panel).addEventListener('click', e => busy(e.currentTarget, '저장 중…', saveOnly));
     $('#docPrint', panel).addEventListener('click', e => busy(e.currentTarget, '준비 중…', doPrint));
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     window.addEventListener('popstate', () => { if (!panel.hidden) hide(); });
@@ -748,6 +748,15 @@
         if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
+  }
+  /* 「저장하기」 — 보내거나 인쇄하지 않고 서류함에만 계산서(와 붙인 사진)를 보관한다 */
+  async function saveOnly() {
+    if (!window.TowBox) { A.toast('서류함을 불러오지 못했어요. 앱을 다시 열어 주세요'); return; }
+    await ensureBill();
+    let ok = false;
+    try { ok = await TowBox.saveBill(cv); } catch (e) { ok = false; }
+    if (phui) phui.render();
+    A.toast(ok ? '서류함에 저장했습니다' : '저장할 내용이 없어요. 차량번호나 금액을 먼저 넣어 주세요');
   }
   /* 계산 화면의 「이미지로 보내기」에서 부른다 — 표준계산서 패널을 열지 않고 같은 양식 이미지를 만든다 */
   async function scan(share) {
