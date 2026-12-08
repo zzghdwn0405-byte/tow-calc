@@ -551,3 +551,11 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .hfavg>summary::-webkit-details-marker{display:none}
 .hfavg>summary::after{content:"▾";margin-left:auto;font-size:15px;transition:transform .2s}
 .hfavg[open]>summary::after{transform:rotate(180deg)}
+
+/* 인쇄 용지 고르기 · 미리보기 탭(계산서 / 산출 근거표) */
+.dpaper{margin:2px 0 12px}
+.dpaper .pick{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px}
+.dpaper .pick button{min-height:52px;text-align:left;padding:0 14px}
+.dtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+.dtabs button{min-height:48px;border:2px solid var(--line2);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:15px;font-weight:800;letter-spacing:-.03em}
+.dtabs button[aria-selected="true"]{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}

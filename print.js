@@ -325,9 +325,137 @@
       874, tBot + 104, { size: 26, w: 400, align: 'center', color: '#555', maxW: 1560 });
   }
 
+
+  /* ── 요금 산출 근거표 — 계산서 옆 빈 반쪽(A4 가로 인쇄)에 같이 나온다. 항목별로 어떻게 산출했는지 풀어 적어 보험사·고객 문의에 대비한다 ── */
+  function drawBasis(cv) {
+    const M = model(), r = M.r, c = cv.getContext('2d');
+    cv.width = W; cv.height = H;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    c.setTransform(K, 0, 0, K, 0, -22 * K); c.strokeStyle = '#111';
+    const X0 = 95.5, X1 = 1652.5, CX = 425.5, AX = 1392.5;
+    const font = (sz, w) => { c.font = (w || 400) + ' ' + sz + 'px ' + FONT; };
+    const txt = (t, x, y, sz, w, color, al) => { font(sz, w); c.fillStyle = color || '#111'; c.textBaseline = 'middle'; c.textAlign = al || 'left'; c.fillText(t, x, y); };
+    const wrapLines = (t, maxW, sz, w) => {
+      font(sz, w); const out = []; let cur = '';
+      String(t || '').split(/(\s+)/).forEach(tok => {
+        if (!tok) return;
+        if (c.measureText(cur + tok).width <= maxW) { cur += tok; return; }
+        if (cur.trim()) { out.push(cur.trimEnd()); cur = ''; }
+        if (!tok.trim()) return;
+        if (c.measureText(tok).width <= maxW) { cur = tok; return; }
+        for (const ch of tok) { if (c.measureText(cur + ch).width > maxW && cur) { out.push(cur); cur = ch; } else cur += ch; }
+      });
+      if (cur.trim()) out.push(cur.trimEnd());
+      return out.length ? out : [''];
+    };
+    const hl = (y, w, x1, x2, col) => { c.strokeStyle = col || '#111'; c.lineWidth = w; c.beginPath(); c.moveTo(x1 == null ? X0 : x1, y); c.lineTo(x2 == null ? X1 : x2, y); c.stroke(); c.strokeStyle = '#111'; };
+
+    c.lineWidth = 4; c.strokeRect(X0, 95.5, X1 - X0, 127);
+    txt('요금 산출 근거', 874, 160, 58, 800, '#111', 'center');
+    txt('국토교통부 고시 구난형 특수자동차 운임·요금표(2020.10.1. 시행)에 따른 항목별 산출 내역', 874, 262, 28, 400, '#555', 'center');
+
+    // 개요
+    const dt = (() => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(P.date || ''); return m ? m[1] + '. ' + (+m[2]) + '. ' + (+m[3]) + '.' : ''; })();
+    const car = [P.carName, P.carNo].map(v => String(v || '').trim()).filter(Boolean).join(' ');
+    const info = [];
+    if (dt) info.push(['견인일자', dt]);
+    if (car) info.push(['차량', car]);
+    if (P.insurer || P.claimNo) info.push(['보험사·접수번호', [P.insurer, P.claimNo].map(v => String(v || '').trim()).filter(Boolean).join(' · ')]);
+    info.push(['피견인차 구분', (r.passenger ? '승용·12인승 이하 승합' : '화물·기타') + ' · ' + M.tierName + ' ' + F.TIERS[r.tier - 1].range]);
+    info.push(['작업', r.mode === 'tow' ? '견인' + (M.km ? ' · ' + M.km + 'km' : '') : '회차 (하체작업 후 견인 안 함)']);
+    let y = 305;
+    const ih = 58;
+    c.lineWidth = 3; c.strokeRect(X0, y, X1 - X0, ih * info.length + 8);
+    info.forEach((row, k) => {
+      const yy = y + 4 + ih * k + ih / 2;
+      txt(row[0], X0 + 24, yy, 31, 500, '#333');
+      txt(row[1], X0 + 330, yy, 33, 700, '#000');
+      if (k) hl(y + 4 + ih * k, 1.5, X0, X1, '#bbb');
+    });
+    y += ih * info.length + 8 + 36;
+
+    // 표 머리
+    c.fillStyle = '#EDEDED'; c.fillRect(X0, y, X1 - X0, 64);
+    c.lineWidth = 3; c.strokeRect(X0, y, X1 - X0, 64);
+    txt('항목', X0 + 24, y + 32, 32, 800); txt('산출 근거', CX + 20, y + 32, 32, 800); txt('금액', X1 - 24, y + 32, 32, 800, '#111', 'right');
+    y += 64;
+    const top = y;
+    const sizeL = 31, sizeS = 26, lh = 36;
+    r.lines.forEach(l => {
+      const sub = l.manual ? '자동 계산 ' + num(l.autoAmount) + '원 → 현장 협의·증빙 기준으로 수정' : (l.sub || (l.kind === 'real' ? '실비 (영수증 기준)' : l.key === 'lower' ? '작업 소요시간과 관계없이 1회 적용' : ''));
+      const a = wrapLines(l.label + (l.manual ? ' (수정)' : ''), CX - X0 - 40, sizeL, 700), b = wrapLines(sub, AX - CX - 40, sizeS, 400);
+      const n = Math.max(a.length, b.length), h = Math.max(70, n * lh + 26);
+      a.forEach((t, k) => txt(t, X0 + 24, y + 13 + lh / 2 + lh * k, sizeL, 700));
+      b.forEach((t, k) => txt(t, CX + 20, y + 13 + lh / 2 + lh * k, sizeS, 400, '#444'));
+      txt(num(l.amount) + '원', X1 - 24, y + h / 2, 33, 700, '#000', 'right');
+      y += h; hl(y, 1.5, X0, X1, '#aaa');
+    });
+    c.lineWidth = 3; c.strokeRect(X0, top, X1 - X0, y - top);
+    c.beginPath(); c.moveTo(CX, top); c.lineTo(CX, y); c.moveTo(AX, top); c.lineTo(AX, y); c.lineWidth = 2; c.stroke();
+    // 합계
+    c.fillStyle = '#F3F3F3'; c.fillRect(X0, y, X1 - X0, 92); c.lineWidth = 4; c.strokeRect(X0, y, X1 - X0, 92);
+    txt('청구 합계 (부가가치세 포함)', X0 + 24, y + 46, 36, 800);
+    txt(num(r.total) + '원', X1 - 24, y + 46, 48, 800, '#000', 'right');
+    y += 92 + 44;
+    // 참고
+    const notes = [];
+    const sc = (r.notes || []).find(n => /^할증은/.test(n)); if (sc) notes.push(sc);
+    notes.push(r.manual ? '「수정」 표시 항목은 요금표 기준 산출액을 현장 협의·증빙에 따라 조정한 금액입니다.' : '위 금액은 요금표 기준으로 자동 산출한 금액이며 별도 협의로 조정하지 않았습니다.');
+    notes.push('견인·구난 요금은 차량 구분과 작업 내용(하체작업·안전조치·장비 사용 등)에 따라 정해지며, 실비(통행료·도선료 등)는 증빙 기준입니다.');
+    notes.forEach(n => wrapLines('※ ' + n, X1 - X0 - 20, 27, 400).forEach((t, k) => { txt(t, X0 + 10, y + 16, 27, 400, '#333'); y += 38; }));
+    const who = [P.sName, P.sTel].map(v => String(v || '').trim()).filter(Boolean).join(' · ');
+    if (who) { y += 10; txt('문의 : ' + who, X0 + 10, y + 16, 30, 700, '#222'); y += 40; }
+    y += 24;
+
+    // 적용 요금표(해당 구간) — 어떤 표의 어느 칸을 썼는지 그대로 보여 준다. 쓴 칸은 음영·굵게
+    const ti = r.tier - 1, used = {}; r.lines.forEach(l => { used[l.key] = true; });
+    const di = r.mode === 'tow' ? F.distanceInfo(M.km) : null, hit = di ? di.upto : 0;
+    const sect = (title, h) => { txt(title, X0, y + 20, 32, 800); hl(y + 44, 3, X0, X1); y += 56; };
+    const rows = F.FARE_ROWS, cols = 4, per = Math.ceil(rows.length / cols), cw = (X1 - X0) / cols, rh = 50;
+    const need1 = 56 + per * rh + 46;
+    if (y + need1 < 2430) {
+      sect('적용 요금표 · 견인운임 (' + M.tierName + ' ' + F.TIERS[ti].range + ' · 부가가치세 포함)');
+      rows.forEach((row, k) => {
+        const cx = X0 + cw * Math.floor(k / per), cy = y + rh * (k % per), on = row[0] === hit;
+        if (on) { c.fillStyle = '#E2E2E2'; c.fillRect(cx + 4, cy + 3, cw - 8, rh - 6); }
+        txt(row[0] + 'km까지', cx + 16, cy + rh / 2, 27, on ? 800 : 400, '#222');
+        txt(num(row[1][ti]), cx + cw - 16, cy + rh / 2, 27, on ? 800 : 500, '#000', 'right');
+      });
+      y += per * rh + 12;
+      txt('100km 초과 시 10km마다 ' + num(F.OVER_PER_10KM[ti]) + '원 가산' + (di && di.over ? ' (이번 건: ' + di.over + '단위 적용)' : ''), X0 + 6, y + 14, 25, 400, '#555'); y += 52;
+    }
+    const ex = [['하체작업비', 'lower', 'lower'], ['안전조치비', 'safety', 'safety'], ['구난장비사용료 (기본 ' + F.CRANE_BASE_HOURS + '시간)', 'crane', 'crane'], ['구난장비 초과사용료 (시간당)', 'craneOver', 'craneOver'],
+      ['윈치사용료', 'winch', 'winch'], ['견인장비사용료 (돌리)', 'dolly', 'dolly'], ['보관료 (72시간 초과, 일당)', 'storage', 'storage']];
+    const eh = 52, need2 = 56 + Math.ceil(ex.length / 2) * eh + 10;
+    if (y + need2 < 2440) {
+      sect('적용 요금표 · 부대요금 (' + M.tierName + ')');
+      const ew = (X1 - X0) / 2;
+      ex.forEach((e, k) => {
+        const cx = X0 + ew * (k % 2), cy = y + eh * Math.floor(k / 2), on = !!used[e[2]];
+        if (on) { c.fillStyle = '#E2E2E2'; c.fillRect(cx + 4, cy + 3, ew - 8, eh - 6); }
+        txt(e[0], cx + 16, cy + eh / 2, 26, on ? 800 : 400, '#222');
+        txt(num(F.EXTRA[e[1]][ti]), cx + ew - 16, cy + eh / 2, 27, on ? 800 : 500, '#000', 'right');
+      });
+      y += Math.ceil(ex.length / 2) * eh;
+    }
+  }
+  /* A4 가로 한 장 — 왼쪽 계산서, 오른쪽 산출 근거표. 가운데는 자르는 선 */
+  function drawSheet(cv) {
+    const a = document.createElement('canvas'), b = document.createElement('canvas');
+    draw(a); drawBasis(b);
+    cv.width = W * 2; cv.height = H;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W * 2, H);
+    c.drawImage(a, 0, 0); c.drawImage(b, W, 0);
+    c.save(); c.strokeStyle = '#BBB'; c.lineWidth = 2; c.setLineDash([14, 12]);
+    c.beginPath(); c.moveTo(W, 0); c.lineTo(W, H); c.stroke(); c.restore();
+  }
+  const paper = () => { try { return localStorage.getItem('tc.docPaper') === 'a5' ? 'a5' : 'a4'; } catch (e) { return 'a4'; } };
+
   /* ── 파일 만들기 ── */
   const toBlob = (cv, type, q) => new Promise(res => cv.toBlob(res, type, q));
   function pdfFromJpeg(jpg, w, h) {
+    const wide = w > h, PW = wide ? 841.89 : 419.53, PH = 595.28;
     const enc = new TextEncoder(), parts = [], off = [];
     let len = 0;
     const push = b => { parts.push(b); len += b.length; };
@@ -335,10 +463,10 @@
     s('%PDF-1.4\n%âãÏÓ\n');
     off[1] = len; s('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
     off[2] = len; s('2 0 obj\n<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n');
-    off[3] = len; s('3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 419.53 595.28]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n');
+    off[3] = len; s('3 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 ' + PW + ' ' + PH + ']/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>\nendobj\n');
     off[4] = len; s('4 0 obj\n<</Type/XObject/Subtype/Image/Width ' + w + '/Height ' + h + '/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ' + jpg.length + '>>\nstream\n');
     push(jpg); s('\nendstream\nendobj\n');
-    const content = 'q 419.53 0 0 595.28 0 0 cm /Im0 Do Q';
+    const content = 'q ' + PW + ' 0 0 ' + PH + ' 0 0 cm /Im0 Do Q';
     off[5] = len; s('5 0 obj\n<</Length ' + content.length + '>>\nstream\n' + content + '\nendstream\nendobj\n');
     const xref = len;
     s('xref\n0 6\n0000000000 65535 f \n');
@@ -367,12 +495,12 @@
   }
 
   /* ── 화면(전체 화면 패널) ── */
-  let cv, panel, rt = 0, ready = null;
+  let cv, panel, rt = 0, ready = null, view = 'bill';
   const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
   function warnSync() { const w = $('#docWarn', panel); if (w) w.hidden = !A.result().manual; }   // 금액을 직접 고쳤으면 안내를 눈에 띄게 보여 준다(양식 이미지에는 넣지 않는다)
   function paint() {
     warnSync();
-    fonts().then(() => { draw(cv); });
+    fonts().then(() => { if (view === 'basis') drawBasis(cv); else draw(cv); });
   }
   const repaint = () => { clearTimeout(rt); rt = setTimeout(paint, 120); };
 
@@ -395,8 +523,9 @@
       <header class="dtop"><button type="button" class="tbtn sq" id="docClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>표준계산서</h2></header>
       <div class="dbody">
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
-        <div class="dpv"><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
+        <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div class="dform">
+          <div class="dpaper"><span class="fl">인쇄·PDF 용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 가로 · 계산서 + 산출 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 한 장 · 계산서만</button></div><p class="hint">A4에 인쇄하면 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「스캔본 보내기」는 계산서만 보내요.</p></div>
           <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
           ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
           <button type="button" class="dclear" id="docClear">이번 건 정보 지우기</button>
@@ -416,6 +545,7 @@
     panel.addEventListener('click', e => {
       const b = e.target.closest('.pick button'); if (!b) return;
       const box = b.parentElement, v = b.dataset.v;
+      if (!box.dataset.sel && !box.dataset.chk) return;
       if (box.dataset.sel) { const k = box.dataset.sel; P[k] = P[k] === v ? '' : v; }
       else { const k = box.dataset.chk, a = P[k], ix = a.indexOf(v); if (ix >= 0) a.splice(ix, 1); else a.push(v); }
       save(); sync(); repaint();
@@ -426,6 +556,15 @@
       $('#docZoom').textContent = z ? '작게 보기' : '크게 보기';
     });
     $('#docShare', panel).addEventListener('click', () => run('png'));
+    const syncPaper = () => $$('#docPaper [data-paper]', panel).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.paper === paper())));
+    const syncView = () => $$('#docTabs [data-view]', panel).forEach(x => x.setAttribute('aria-selected', String(x.dataset.view === view)));
+    panel.addEventListener('click', e => {
+      const pb = e.target.closest('[data-paper]');
+      if (pb) { try { localStorage.setItem('tc.docPaper', pb.dataset.paper); } catch (er) {} syncPaper(); return; }
+      const vb = e.target.closest('[data-view]');
+      if (vb) { view = vb.dataset.view; syncView(); paint(); }
+    });
+    syncPaper();
     $('#docPdf', panel).addEventListener('click', () => run('pdf'));
     $('#docPrint', panel).addEventListener('click', doPrint);
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
@@ -479,8 +618,10 @@
         if (r === 'saved') A.toast('스캔본 이미지를 저장했습니다');
         if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
       } else {
-        const jb = await toBlob(cv, 'image/jpeg', 0.92);
-        const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), cv.width, cv.height);
+        let src = cv;
+        if (paper() === 'a4') { src = document.createElement('canvas'); drawSheet(src); }
+        const jb = await toBlob(src, 'image/jpeg', 0.92);
+        const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), src.width, src.height);
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
         if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
@@ -502,15 +643,21 @@
   }
   async function doPrint() {
     await fonts(); draw(cv);
-    const blob = await toBlob(cv, 'image/png');
-    if (window.TowBox) TowBox.saveBill(cv);
+    if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장
+    const a4 = paper() === 'a4';
+    let src = cv;
+    if (a4) { src = document.createElement('canvas'); drawSheet(src); }
+    const blob = await toBlob(src, 'image/png');
+    let st = document.getElementById('pgStyle');
+    if (!st) { st = document.createElement('style'); st.id = 'pgStyle'; document.head.appendChild(st); }
+    st.textContent = a4 ? '@media print{@page{size:A4 landscape;margin:0}#printImg{width:297mm!important;height:210mm!important}}' : '';
     const img = $('#printImg'), url = URL.createObjectURL(blob);
     img.onload = () => { setTimeout(() => window.print(), 50); };
     window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
     img.src = url;
   }
 
-  window.TowDoc = { open, close, draw, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();
