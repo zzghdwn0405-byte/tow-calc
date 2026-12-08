@@ -221,7 +221,9 @@ button{cursor:pointer}
 html.doc-open,html.doc-open body{overflow:hidden}
 @media (min-width:900px){
   .dbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start;max-width:1180px;margin:0 auto;width:100%}
-  .dpv{position:sticky;top:0;margin:0;width:100%;max-width:560px;justify-self:end}
+  .dpv{position:sticky;top:0;margin:0;width:100%;max-width:560px;justify-self:end;grid-column:2;grid-row:1 / span 20}
+  .dbody > :not(.dpv){grid-column:1}
+  .docpanel .dbody > .dsum{max-width:none;margin:2px 0 12px}
   .docpanel.zoomed .pvbox{max-height:calc(100vh - 150px)}
 }
 #printArea{display:none}
