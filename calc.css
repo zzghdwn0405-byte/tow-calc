@@ -506,8 +506,8 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 
 /* 인쇄 용지 고르기 · 미리보기 탭(계산서 / 산출 근거표) */
 .dpaper{margin:2px 0 12px}
-.dpaper .pick{display:grid;grid-template-columns:1fr;gap:6px;margin-top:6px}
-.dpaper .pick button{min-height:52px;text-align:left;padding:0 14px}
+.dpaper .pick{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.dpaper .pick button{min-height:52px;text-align:center;padding:0 8px;font-size:14.5px}
 .dtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
 .dtabs button{min-height:48px;border:2px solid var(--line2);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:15px;font-weight:800;letter-spacing:-.03em}
 .dtabs button[aria-selected="true"]{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
@@ -905,3 +905,21 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 .hbn{display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;padding:12px 8px 12px 14px;border-radius:14px;background:var(--h-card);box-shadow:0 0 0 1px var(--blue,#3182F6) inset}
 .hbn p{flex:1;margin:0;font-size:13px;line-height:1.55}
 .hbn button{flex:none;width:36px;height:36px;margin:-6px 0;border:0;border-radius:10px;background:transparent;color:inherit;font-size:20px;line-height:1}
+
+/* 보험사 고르기 — 미리보기 바로 위. 누르면 목록이 펼쳐지고, 고른 이름이 계산서 왼쪽 위 「보험사 :」 자리에 들어간다 */
+.dins{margin:0 0 12px}
+.dinsbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:16px;background:var(--sheet);color:var(--ink);text-align:left;font:inherit}
+.dinsbtn .fl{flex:none;margin:0}
+.dinsbtn b{flex:1;min-width:0;font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink3);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dinsbtn b.on{color:var(--h-bt,#1B64DA)}
+.dinsbtn svg{flex:none;width:20px;height:20px;transition:transform .2s ease}
+.dinsbtn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.dinslist{margin-top:6px;border-radius:16px;background:var(--sheet);overflow:hidden;animation:dinsin .18s ease-out}
+.dinslist button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 16px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left}
+.dinslist button:first-child{border-top:0}
+.dinslist button i{font-style:normal;visibility:hidden;color:var(--h-bt,#1B64DA)}
+.dinslist button[aria-selected="true"]{color:var(--h-bt,#1B64DA)}
+.dinslist button[aria-selected="true"] i{visibility:visible}
+.dins .fld{margin-top:8px}
+@keyframes dinsin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.dinslist{animation:none}.dinsbtn svg{transition:none}}

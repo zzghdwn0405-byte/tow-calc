@@ -33,6 +33,8 @@
       ['sTel', '연락처', 'tel', '', true], ['sEmail', '이메일 (세금계산서용)', 'text', '', true],
       ['bank', '입금 은행', 'text', '예) 카카오뱅크', true], ['account', '계좌번호', 'text', '', true], ['holder', '예금주', 'text', '', true]] }
   ];
+  const INS = ['현대해상', 'DB손해보험', '삼성화재', 'KB손해보험', '메리츠화재', '한화손해보험', '롯데손해보험', '흥국화재', '하나손해보험'];   // 보험사 고르기 칩 — 고른 이름이 계산서 왼쪽 위 「보험사 :」 자리에 들어간다
+  let insOwn = false;                                                                                        // 「직접 입력」을 눌러 둔 상태
   const ALL = GROUPS.flatMap(g => g.f.map(a => ({ k: a[0], label: a[1], type: a[2], opt: a[3], keep: !!a[4] })));
   const P = {};
   ALL.forEach(f => { P[f.k] = f.type === 'chk' ? [] : ''; });
@@ -627,15 +629,16 @@
       <div class="dbody">
         <div class="dsum" id="docSum" aria-live="polite"></div>
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
+        <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><b id="docInsVal">선택하세요</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden>${INS.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">직접 입력<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div id="docPho" class="dpho"></div>
         <div class="dform">
-          <div class="dpaper"><span class="fl">인쇄 용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 가로 · 계산서 + 산출 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 한 장 · 계산서만</button></div><p class="hint">A4에 인쇄하면 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「스캔본 보내기」는 계산서만 보내요.</p>
-          <span class="fl dcl">인쇄 색상</span><div class="pick" id="docColor" role="group" aria-label="인쇄 색상"><button type="button" data-color="color" aria-pressed="true">컬러</button><button type="button" data-color="bw" aria-pressed="false">흑백</button></div><p class="hint">「흑백」은 파란색을 모두 검정·회색으로 바꿔 흑백 프린터에서도 또렷하게 나와요. PDF와 인쇄에만 적용되고, 미리보기와 스캔본은 그대로예요.</p></div>
-          <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 「저장하기」는 보내지 않고 내 서류함에만 보관해요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
-          ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
+          ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.filter(a => a[0] !== 'insurer').map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
+          <details class="dg" data-g="gp"><summary>인쇄 설정</summary><div class="dpaper"><span class="fl">용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 · 계산서 + 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 · 계산서만</button></div>
+          <span class="fl dcl">색상</span><div class="pick" id="docColor" role="group" aria-label="인쇄 색상"><button type="button" data-color="color" aria-pressed="true">컬러</button><button type="button" data-color="bw" aria-pressed="false">흑백</button></div><p class="hint">A4는 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「흑백」은 파란색을 검정·회색으로 바꿔요. 용지·색상은 PDF와 인쇄에만 적용되고, 「스캔본 보내기」는 계산서만 컬러로 보내요.</p></div></details>
+          <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 이미지로 만들어 카톡 등으로 바로 보내고, 「저장하기」는 보내지 않고 내 서류함에만 보관해요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요.</p>
           <button type="button" class="dclear" id="docClear">이번 건 정보 지우기</button>
-          <p class="dnote">적어 둔 내용은 이 폰에 저장돼요. 회사 정보와 견인차·작업자는 계속 남고, 이번 건 정보는 위 버튼으로 지울 수 있어요.</p>
+          <p class="dnote">적어 둔 내용은 자동으로 이 폰에 저장돼요. 회사 정보와 견인차·작업자는 계속 남고, 이번 건 정보는 위 버튼으로 지울 수 있어요.</p>
         </div>
       </div>
       <footer class="dact"><button type="button" class="btn" id="docShare">스캔본 보내기</button><button type="button" class="btn ghost" id="docSave">저장하기</button><button type="button" class="btn ghost" id="docPrint">인쇄</button></footer>`;
@@ -646,9 +649,21 @@
     cv = $('#docCv');
 
     $$('[data-f]', panel).forEach(inp => {
-      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; save(); repaint(); });
+      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') { const iv = $('#docInsVal', panel); iv.textContent = inp.value.trim() || '직접 입력'; iv.classList.toggle('on', !!inp.value.trim()); } save(); repaint(); });
     });
     panel.addEventListener('click', e => {
+      if (e.target.closest('#docInsBtn')) { const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); return; }
+      const ib = e.target.closest('#docIns button');
+      if (ib) {
+        $('#docIns', panel).hidden = true; $('#docInsBtn', panel).setAttribute('aria-expanded', 'false');
+        const v = ib.dataset.ins;
+        if (v) { P.insurer = P.insurer === v ? '' : v; insOwn = false; }
+        else if (insOwn || (P.insurer && INS.indexOf(P.insurer) < 0)) { P.insurer = ''; insOwn = false; }
+        else { insOwn = true; P.insurer = ''; }
+        save(); sync(); repaint();
+        if (insOwn) $('#f_insurer', panel).focus();
+        return;
+      }
       const b = e.target.closest('.pick button'); if (!b) return;
       const box = b.parentElement, v = b.dataset.v;
       if (!box.dataset.sel && !box.dataset.chk) return;
@@ -692,7 +707,7 @@
   /* 이번 건 정보만 비운다(회사·견인차·작업자는 남김). 구난동의서 등 같은 건의 다른 서류도 함께 비운다 */
   function clearCase() {
     ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
-    P.date = today(); save();
+    P.date = today(); insOwn = false; save();
     if (window.TowBox && TowBox.photos) TowBox.photos.delDoc('draft').then(() => { if (phui) phui.render(); }).catch(() => {});
     if (panel) { sync(); repaint(); }
     (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });
@@ -701,6 +716,10 @@
     $$('[data-f]', panel).forEach(inp => { if (document.activeElement !== inp) inp.value = P[inp.dataset.f] || ''; });
     $$('[data-sel]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.sel] === b.dataset.v))));
     $$('[data-chk]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.chk].indexOf(b.dataset.v) >= 0))));
+    const own = insOwn || !!(P.insurer && INS.indexOf(P.insurer) < 0);   // 목록에 없는 이름이 들어 있으면 직접 입력으로 본다
+    $$('#docIns button', panel).forEach(b => b.setAttribute('aria-selected', String(b.dataset.ins ? (!own && P.insurer === b.dataset.ins) : own)));
+    const iv = $('#docInsVal', panel); iv.textContent = P.insurer || (own ? '직접 입력' : '선택하세요'); iv.classList.toggle('on', !!P.insurer);
+    $('#docInsIn', panel).hidden = !own;
   }
   function open() {
     if (!panel) build();
