@@ -183,15 +183,20 @@
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', '세무 자료');
     panel.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="txClose" aria-label="닫기">${closeSvg}</button><h2>세무 자료</h2></header>
-      <div class="dbody"><div class="dform">
-        <p class="dnote">순서대로 고르면 엑셀 파일이 만들어져요. 홈택스나 세무서로 저절로 전송되지는 않고, 만든 파일을 직접 올리거나 세무사에게 보내요.</p>
-        <div class="fld"><span class="fl">1. 어디에 쓸까요</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="hometax" aria-pressed="false">홈택스 일괄발급</button><button type="button" data-d="tax" aria-pressed="false">세무사 사무실</button><button type="button" data-d="file" aria-pressed="false">파일로 저장</button></div></div>
-        <div class="fld"><span class="fl">2. 기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="all" aria-pressed="false">전체</button><button type="button" data-p="custom" aria-pressed="false">직접 고르기</button></div></div>
-        <div class="dg open" id="txCustom" hidden><div class="dfs"><label class="fld" for="txFrom"><span class="fl">시작일</span><span class="fi"><input id="txFrom" type="date"></span></label><label class="fld" for="txTo"><span class="fl">끝일</span><span class="fi"><input id="txTo" type="date"></span></label></div></div>
-        <div class="fld"><span class="fl">입금</span><div class="pick"><button type="button" id="txPaid" aria-pressed="true">입금된 것만 보기</button></div></div>
-        <div class="txhead"><h3 class="suh">3. 보낼 계산서 고르기</h3><span class="txbtns"><button type="button" id="txAllOn">전체 선택</button><button type="button" id="txAllOff">전체 해제</button></span></div>
-        <div id="txList"></div>
-        <p class="bxsum" id="txSum"></p>
+      <div class="dbody"><div class="dform txf">
+        <p class="dnote">고르면 엑셀 파일이 만들어져요.<br>홈택스나 세무서로 저절로 보내지지는 않고, 만든 파일을 직접 올리거나 세무사에게 보내요.</p>
+        <div class="txcard">
+          <div class="fld"><span class="fl">어디에 쓸까요</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="hometax" aria-pressed="false">홈택스 발급</button><button type="button" data-d="tax" aria-pressed="false">세무사</button><button type="button" data-d="file" aria-pressed="false">파일 저장</button></div></div>
+          <div class="fld"><span class="fl">기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="all" aria-pressed="false">전체</button><button type="button" data-p="custom" aria-pressed="false">직접</button></div></div>
+          <div class="dg open" id="txCustom" hidden><div class="dfs"><label class="fld" for="txFrom"><span class="fl">시작일</span><span class="fi"><input id="txFrom" type="date"></span></label><label class="fld" for="txTo"><span class="fl">끝일</span><span class="fi"><input id="txTo" type="date"></span></label></div></div>
+          <div class="fld txlist">
+            <div class="txhead"><h3 class="suh">보낼 계산서 <small id="txCnt"></small></h3><span class="txbtns"><button type="button" id="txAllOn">전체 선택</button><button type="button" id="txAllOff">전체 해제</button></span></div>
+            <div class="txsw"><span id="txPaidL">입금된 것만 보기</span><button type="button" id="txPaid" role="switch" aria-labelledby="txPaidL" aria-checked="true" aria-pressed="true"><i></i></button></div>
+            <div id="txList"></div>
+          </div>
+          <div class="bxsum txs" id="txSum"></div>
+          <div class="txfmt" id="txFmt" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span><b>홈택스 59칸 양식</b><small>7행부터 · 한 번에 100건까지</small></span></div>
+        </div>
         <div class="dg open" id="txAcct" hidden><div class="dfs">
           <label class="fld" for="tx_an"><span class="fl">세무사 사무실 이름</span><span class="fi"><input id="tx_an" data-a="n" type="text" autocomplete="off"></span></label>
           <label class="fld" for="tx_ae"><span class="fl">이메일</span><span class="fi"><input id="tx_ae" data-a="e" type="email" autocomplete="off" autocapitalize="off"></span></label>
@@ -200,9 +205,9 @@
         </div></div>
         <div id="txCp"></div>
         <div class="dnote" id="txWarn"></div>
-        <button type="button" class="btn bxbtn" id="txGo">미리보기</button>
-        <p class="dnote">받는 쪽 정보는 한 번 적으면 이 폰에 저장돼요(보험사처럼 이름이 있는 곳은 이름별로). 이 앱은 세무·회계 전문 서비스가 아니에요. 신고·발급 전에 세무사나 홈택스 안내로 꼭 확인해 주세요.</p>
-      </div></div>`;
+        <p class="dnote txfine">받는 쪽 정보는 한 번 적으면 이 폰에 저장돼요(보험사처럼 이름이 있는 곳은 이름별로). 이 앱은 세무·회계 전문 서비스가 아니에요. 신고·발급 전에 세무사나 홈택스 안내로 꼭 확인해 주세요.</p>
+      </div></div>
+      <footer class="dact one"><button type="button" class="btn bxbtn" id="txGo">미리보기</button></footer>`;
     document.body.appendChild(panel);
 
     view = document.createElement('section');
@@ -270,7 +275,7 @@
 
   function rowHtml(b) {
     const k = nameOf(b, st.cp), why = dest === 'hometax' ? hometaxWhy(b, st.cp) : '';
-    return `<label class="cs-ck txrow"><input type="checkbox" data-id="${esc(b.id)}"${chosen.has(b.id) ? ' checked' : ''}><span class="ckb" aria-hidden="true"></span><span class="cst">${esc([b.carNo, k || '(상대방 이름 아직 없음)'].filter(Boolean).join(' · '))}<small>${dstr(b.ts)} · ${b.paid ? '입금완료' : '미입금'} · ${num(b.total)}원${why ? ' · <i class="txneed">' + esc(why) + '</i>' : ''}</small></span></label>`;
+    return `<label class="cs-ck txrow"><input type="checkbox" data-id="${esc(b.id)}"${chosen.has(b.id) ? ' checked' : ''}><span class="ckb" aria-hidden="true"></span><span class="cst">${esc([b.carNo, k || '(상대방 이름 아직 없음)'].filter(Boolean).join(' · '))}<small>${dstr(b.ts)} · ${b.paid ? '입금완료' : '미입금'}${why ? ' · <i class="txneed">' + esc(why) + '</i>' : ''}</small></span><b class="txamt">${num(b.total)}원</b></label>`;
   }
   function paintList() {
     const f = filtered();
@@ -279,7 +284,10 @@
   function info() {
     const bills = picked(), sum = { supply: 0, tax: 0, total: 0 };
     bills.forEach(b => { const s = split(b.total); sum.supply += s.supply; sum.tax += s.tax; sum.total += s.total; });
-    $('#txSum', panel).innerHTML = bills.length ? `고른 계산서 <b>${bills.length}건</b> · 합계 <b>${num(sum.total)}원</b><br>공급가액 <b>${num(sum.supply)}원</b> + 부가세 <b>${num(sum.tax)}원</b>` : '고른 계산서가 없어요.';
+    $('#txSum', panel).innerHTML = bills.length ? `<span><i>공급가액</i><b>${num(sum.supply)}원</b></span><span><i>부가세</i><b>${num(sum.tax)}원</b></span><span class="tot"><i>고른 ${bills.length}건 합계</i><b>${num(sum.total)}원</b></span>` : '고른 계산서가 없어요.';
+    $('#txCnt', panel).textContent = bills.length ? bills.length + '건' : '';
+    $('#txFmt', panel).hidden = dest !== 'hometax';
+    $('#txGo', panel).textContent = dest === 'hometax' ? '홈택스 양식 미리보기' : '미리보기';
     const warn = [], sup = supplier(), ht = dest === 'hometax';
     let can = bills.length > 0;
     if (ht) {
@@ -303,7 +311,7 @@
   function paintAll() {
     $$('#txPer button', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === per)));
     $$('#txDest button', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === dest)));
-    $('#txPaid', panel).setAttribute('aria-pressed', String(paidOnly));
+    $('#txPaid', panel).setAttribute('aria-pressed', String(paidOnly)); $('#txPaid', panel).setAttribute('aria-checked', String(paidOnly));
     $('#txCustom', panel).hidden = per !== 'custom';
     $('#txAcct', panel).hidden = dest !== 'tax';
     ['n', 'e', 't'].forEach(k => { const el = $('[data-a="' + k + '"]', panel); if (el) el.value = st.acct[k] || ''; });

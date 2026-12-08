@@ -728,3 +728,70 @@ html[data-view="calc"] .dk.doc{background:var(--h-card);color:var(--h-bt);border
 .cs-blink b{margin-bottom:-1px;padding:3px 10px;border-radius:8px 8px 0 0;background:#3182F6;color:#fff;font-size:13px;font-weight:800;letter-spacing:-.02em;white-space:nowrap;transform:translateY(100%)}
 @keyframes csblink{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(49,130,246,.55)}50%{opacity:.35;box-shadow:0 0 0 8px rgba(49,130,246,0)}}
 @media (prefers-reduced-motion:reduce){.cs-blink{animation:none}}
+
+/* ═══ v9 세무 자료 화면 (v2 디자인 3/4) — 번호 없음 · 칩 48px · 스위치 · 하단 고정 버튼 ═══ */
+#tx{background:var(--h-bg);color:var(--h-ink)}
+#tx .dtop{padding-left:12px}
+#tx .dtop h2{font-size:22px;letter-spacing:-.04em}
+#tx .dbody{padding:4px 20px 24px}
+#tx .dform{max-width:640px}
+#tx .dnote{margin:2px 0 14px;font-size:15px;line-height:1.55;color:var(--h-sub)}
+#tx .dnote.txfine{margin:14px 0 0;font-size:14px;color:var(--h-sub2)}
+#tx #txWarn{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--h-amber-bg);color:var(--h-amber-ink);font-size:14.5px;line-height:1.5}
+#tx #txWarn p{margin:0}#tx #txWarn p+p{margin-top:6px}
+#tx .txcard{padding:8px 20px 12px;border-radius:18px;background:var(--h-card)}
+#tx .txcard>.fld{padding:16px 0 14px;border-top:1px solid var(--h-line)}
+#tx .txcard>.fld:first-child{border-top:0}
+#tx .txcard .fl{margin:0 0 10px;font-size:17px;font-weight:800;letter-spacing:-.03em;color:var(--h-ink)}
+#tx .pick{gap:6px;padding:0}
+#tx .pick button{min-height:48px;padding:0 14px;border:0;border-radius:14px;background:var(--h-bg);font-size:15.5px;font-weight:700;color:var(--h-sub)}
+#tx .pick button[aria-pressed="true"]{background:var(--h-tint);color:var(--h-bt)}
+#tx #txDest button[aria-pressed="true"]::after,#tx #txPer button[aria-pressed="true"]::after{content:"";display:inline-block;width:6px;height:11px;margin:-3px 0 0 7px;border-right:2.5px solid currentColor;border-bottom:2.5px solid currentColor;transform:rotate(45deg)}
+#tx .dg.open{margin:0}
+#tx .txcard #txCustom .dfs{padding:4px 0 12px}
+#tx .txhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px}
+#tx .txhead .suh{margin:0;font-size:17px;font-weight:800;color:var(--h-ink)}
+#tx .txhead .suh small{margin-left:4px;font-size:15px;font-weight:600;color:var(--h-sub2)}
+#tx .txbtns{display:flex;gap:0}
+#tx .txbtns button{min-height:48px;padding:0 10px;border:0;border-radius:12px;background:transparent;font-size:15px;font-weight:700;color:var(--h-sub)}
+#tx .txbtns button:first-child{color:var(--h-bt)}
+#tx .txsw{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:16px;font-weight:700}
+#tx .txsw button{position:relative;flex:none;width:52px;height:32px;padding:0;border:0;border-radius:16px;background:#C9CED6;transition:background .15s}
+#tx .txsw button i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+#tx .txsw button[aria-pressed="true"]{background:var(--h-blue)}
+#tx .txsw button[aria-pressed="true"] i{transform:translateX(20px)}
+#tx .txsw button:focus-visible{outline:3px solid var(--h-blue);outline-offset:3px}
+#tx .cs-ck.txrow{min-height:72px;margin:0;padding:12px 0;align-items:center;gap:14px;border-radius:0;background:transparent;box-shadow:none;border-top:1px solid var(--h-line);font-size:16px}
+#tx .cs-ck input{left:-8px;top:50%;margin-top:-22px}
+#tx .cs-ck .ckb{width:28px;height:28px;border-radius:8px;border:2px solid #C9CED6}
+#tx .cs-ck input:checked + .ckb{background:var(--h-blue);border-color:var(--h-blue)}
+#tx .cs-ck input:checked + .ckb::after{width:13px;height:7px;border-left:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(-45deg) translate(1px,-1px)}
+#tx .cs-ck input:focus-visible + .ckb{outline:3px solid var(--h-blue);outline-offset:2px}
+#tx .cs-ck .cst{flex:1;min-width:0;font-size:16px;font-weight:700;color:var(--h-ink)}
+#tx .cs-ck small{margin-top:2px;font-size:14px;color:var(--h-sub2)}
+#tx .txamt{flex:none;margin-left:auto;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--h-ink)}
+#tx .rempty{margin:8px 0 0;padding:14px;border-radius:12px;background:var(--h-bg);font-size:15px;color:var(--h-sub)}
+#tx .bxsum.txs{display:grid;gap:6px;margin:6px 0 0;padding:16px;border-radius:14px;background:var(--h-bg);box-shadow:none;font-size:15px;color:var(--h-sub)}
+#tx .txs span{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#tx .txs i{font-style:normal}
+#tx .txs b{font-weight:700;font-variant-numeric:tabular-nums;color:var(--h-sub)}
+#tx .txs .tot{margin-top:6px;padding-top:12px;border-top:1px solid var(--h-line);color:var(--h-ink)}
+#tx .txs .tot i{font-size:16px;font-weight:700}
+#tx .txs .tot b{font-size:22px;font-weight:800;color:var(--h-ink)}
+#tx .txfmt{display:flex;align-items:center;gap:14px;min-height:64px;margin-top:12px;padding-top:12px;border-top:1px solid var(--h-line);color:var(--h-sub)}
+#tx .txfmt[hidden]{display:none}
+#tx .txfmt span{display:grid;gap:2px}
+#tx .txfmt b{font-size:16px;font-weight:800;color:var(--h-ink)}
+#tx .txfmt small{font-size:14px;color:var(--h-sub2)}
+#tx .dg{margin:12px 0 0;padding:6px 20px;border-radius:18px;background:var(--h-card);box-shadow:none}
+#tx .txcard .dg{margin:0;padding:0;background:transparent}
+#tx .fl{color:var(--h-ink)}
+#tx .dg .fl{margin:8px 0 2px;font-size:14px;font-weight:700;color:var(--h-sub)}
+#tx .fi{border-bottom-color:var(--h-line)}
+#tx .fi:focus-within{border-bottom-color:var(--h-blue)}
+#tx .fi input{color:var(--h-ink)}
+#tx .dg .hint{font-size:14px;color:var(--h-sub2)}
+#tx .txcp .suh{font-size:17px}
+#tx .dact.one{display:block;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:0;background:var(--h-bg)}
+#tx .dact.one .btn{display:flex;width:100%;max-width:640px;min-height:56px;margin:0 auto;border:0;border-radius:18px;background:var(--h-blue);color:#fff;font-size:17px;font-weight:800;letter-spacing:-.03em}
+#tx .dact.one .btn:disabled{background:var(--h-line);color:var(--h-sub2);opacity:1}
