@@ -521,3 +521,4 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 #tx #txWarn p{margin:0 0 6px;color:#8a4b00}
 #tx #txCon{margin:0 0 12px}
 #tx .btn:disabled{opacity:.45}
+.dact .btn:disabled{opacity:.6}

@@ -439,15 +439,24 @@
     }
   }
   /* A4 가로 한 장 — 왼쪽 계산서, 오른쪽 산출 근거표. 가운데는 자르는 선 */
-  function drawSheet(cv) {
-    const a = document.createElement('canvas'), b = document.createElement('canvas');
-    draw(a); drawBasis(b);
+  function drawSheet(cv, billCv) {   // billCv: 이미 그려 둔 계산서 캔버스가 있으면 다시 그리지 않고 그대로 쓴다
+    const a = billCv || document.createElement('canvas'), b = document.createElement('canvas');
+    if (!billCv) draw(a);
+    drawBasis(b);
     cv.width = W * 2; cv.height = H;
     const c = cv.getContext('2d');
     c.fillStyle = '#fff'; c.fillRect(0, 0, W * 2, H);
     c.drawImage(a, 0, 0); c.drawImage(b, W, 0);
     c.save(); c.strokeStyle = '#BBB'; c.lineWidth = 2; c.setLineDash([14, 12]);
     c.beginPath(); c.moveTo(W, 0); c.lineTo(W, H); c.stroke(); c.restore();
+  }
+  /* 인쇄·PDF 용 — 종이에 300dpi 면 충분해서 그림을 줄여 만든다(파일이 작아지고 만드는 시간·인쇄 준비도 짧아진다) */
+  function forPaper(src) {
+    const k = 0.7066, o = document.createElement('canvas');
+    o.width = Math.round(src.width * k); o.height = Math.round(src.height * k);
+    const c = o.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, o.width, o.height);
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, o.width, o.height);
+    return o;
   }
   const paper = () => { try { return localStorage.getItem('tc.docPaper') === 'a5' ? 'a5' : 'a4'; } catch (e) { return 'a4'; } };
 
@@ -497,11 +506,19 @@
   let cv, panel, rt = 0, ready = null, view = 'bill';
   const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
   function warnSync() { const w = $('#docWarn', panel); if (w) w.hidden = !A.result().manual; }   // 금액을 직접 고쳤으면 안내를 눈에 띄게 보여 준다(양식 이미지에는 넣지 않는다)
+  let cvState = '';   // cv 에 지금 최신 계산서가 그려져 있으면 'bill' — PDF·인쇄 때 같은 그림을 또 그리지 않으려고
   function paint() {
-    warnSync();
-    fonts().then(() => { if (view === 'basis') drawBasis(cv); else draw(cv); });
+    warnSync(); cvState = '';
+    fonts().then(() => { if (view === 'basis') { drawBasis(cv); cvState = 'basis'; } else { draw(cv); cvState = 'bill'; } });
   }
-  const repaint = () => { clearTimeout(rt); rt = setTimeout(paint, 120); };
+  const repaint = () => { cvState = ''; clearTimeout(rt); rt = setTimeout(paint, 120); };
+  async function ensureBill() { await fonts(); if (cvState !== 'bill') { draw(cv); cvState = 'bill'; } }
+  async function busy(btn, label, fn) {   // 누르자마자 「만드는 중」을 보여 주고, 끝날 때까지 다시 눌리지 않게 한다
+    if (!btn || btn.disabled) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));   // 글자가 먼저 화면에 나오게
+    try { await fn(); } finally { btn.disabled = false; btn.textContent = old; }
+  }
 
   function fieldHtml(f) {
     const id = 'f_' + f.k;
@@ -564,8 +581,8 @@
       if (vb) { view = vb.dataset.view; syncView(); paint(); }
     });
     syncPaper();
-    $('#docPdf', panel).addEventListener('click', () => run('pdf'));
-    $('#docPrint', panel).addEventListener('click', doPrint);
+    $('#docPdf', panel).addEventListener('click', e => busy(e.currentTarget, '만드는 중…', () => run('pdf')));
+    $('#docPrint', panel).addEventListener('click', e => busy(e.currentTarget, '준비 중…', doPrint));
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     window.addEventListener('popstate', () => { if (!panel.hidden) hide(); });
     const clr = $('#docClear', panel); let armed = 0;
@@ -609,7 +626,7 @@
     if (history.state && history.state.doc) history.back(); else hide();
   }
   async function run(kind) {
-    await fonts(); draw(cv);
+    await ensureBill();
     const name = fileBase();
     try {
       if (kind === 'png') {
@@ -618,7 +635,8 @@
         if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
       } else {
         let src = cv;
-        if (paper() === 'a4') { src = document.createElement('canvas'); drawSheet(src); }
+        if (paper() === 'a4') { src = document.createElement('canvas'); drawSheet(src, cv); }
+        src = forPaper(src);
         const jb = await toBlob(src, 'image/jpeg', 0.92);
         const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), src.width, src.height);
         const r = await deliver(pdf, name + '.pdf');
@@ -641,12 +659,12 @@
     return r;
   }
   async function doPrint() {
-    await fonts(); draw(cv);
-    if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장
+    await ensureBill();
     const a4 = paper() === 'a4';
     let src = cv;
-    if (a4) { src = document.createElement('canvas'); drawSheet(src); }
-    const blob = await toBlob(src, 'image/png');
+    if (a4) { src = document.createElement('canvas'); drawSheet(src, cv); }
+    src = forPaper(src);
+    const blob = await toBlob(src, 'image/jpeg', 0.92);          // 큰 PNG 는 만드는 데 오래 걸려서 JPEG 로(인쇄 해상도엔 충분)
     let st = document.getElementById('pgStyle');
     if (!st) { st = document.createElement('style'); st.id = 'pgStyle'; document.head.appendChild(st); }
     st.textContent = a4 ? '@media print{@page{size:A4 landscape;margin:0}#printImg{width:297mm!important;height:210mm!important}}' : '';
@@ -654,6 +672,7 @@
     img.onload = () => { setTimeout(() => window.print(), 50); };
     window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
     img.src = url;
+    if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
   window.TowDoc = { open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
