@@ -54,9 +54,6 @@
   function buildTiers() {
     $('#tiers').innerHTML = F.TIERS.map(t => `<button type="button" class="tier" data-tier="${t.id}" aria-pressed="false"><b>${t.name}</b><span>${t.range}</span></button>`).join('');
   }
-  function buildChips() {
-    $('#kmChips').innerHTML = [10, 20, 30, 50, 70, 100].map(v => `<button type="button" class="chip" data-km="${v}" aria-pressed="false">${v}km</button>`).join('');
-  }
   function toggleRow(k, label, sub, extraHtml) {
     return `<div class="tgrow" data-row="${k}">
       <label class="tg"><input type="checkbox" data-t="${k}"><span class="tgt"><b>${label}</b><em>${sub}</em></span><span class="tgp" data-price="${k}"></span><span class="ck" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12.8 4.4 4.4L19 6.8"/></svg></span></label>
@@ -147,8 +144,10 @@
     $$('[data-tier]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.tier === S.tier)));
     ['secDist', 'secExtra', 'secSur'].forEach(id => { $('#' + id).hidden = !tow; });
 
-    // 거리
-    $$('[data-km]').forEach(b => b.setAttribute('aria-pressed', String(parseFloat(S.km) === +b.dataset.km)));
+    // 거리 — 슬라이더는 0~100km, 그보다 멀면 오른쪽 끝에 두고 숫자는 그대로 쓴다
+    const kr = $('#kmRange');
+    if (kr) { kr.value = Math.min(100, Math.round(kmNum())); kr.style.setProperty('--p', Math.min(100, kmNum()) + '%'); }
+    const ki = $('#km'); ki.style.width = (Math.max(1, String(S.km || '').length) * 0.6 + 0.15) + 'em';
     const di = F.distanceInfo(kmNum());
     const hint = $('#kmHint');
     if (!di) hint.innerHTML = '경로가 둘 이상이면 <b>최단거리</b>, 화주가 지정하면 지정 경로 기준입니다.';
@@ -257,13 +256,6 @@
       if (t.dataset.vehicle) { baseChanged(); S.passenger = t.dataset.vehicle === 'passenger'; update(); return; }
       if (t.dataset.mode) { baseChanged(); S.mode = t.dataset.mode; update(); return; }
       if (t.dataset.tier) { baseChanged(); S.tier = +t.dataset.tier; update(); return; }
-      if (t.dataset.km) { baseChanged(); S.km = t.dataset.km; $('#km').value = S.km; update(); return; }
-      if (t.dataset.step) {
-        baseChanged();
-        const n = Math.max(0, Math.min(9999, kmNum() + (+t.dataset.step)));
-        S.km = n ? String(Math.round(n * 10) / 10) : '';
-        $('#km').value = S.km; update(); return;
-      }
       if (t.dataset.mn) { S.multi.n = Math.max(1, Math.min(3, S.multi.n + (+t.dataset.mn))); update(); return; }
       if (t.dataset.rig) { const [k, v] = t.dataset.rig.split(':'); S.multi.rigs[+k] = v; update(); return; }
       if (t.dataset.reason) { S.multi.reason = t.dataset.reason; update(); return; }
@@ -275,6 +267,8 @@
       }
     });
     $('#km').addEventListener('input', e => { baseChanged(); S.km = cleanKm(e.target.value); e.target.value = S.km; update(); });
+    $('#kmRange').addEventListener('input', e => { baseChanged(); const n = +e.target.value; S.km = n ? String(n) : ''; $('#km').value = S.km; update(); });
+    $('#kmType').addEventListener('click', () => { const k = $('#km'); k.focus(); try { k.select(); } catch (e) {} });
     $('#craneHours').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.craneHours = +v || 4; update2(); });
     $('#wxNote').addEventListener('input', e => { S.wxNote = e.target.value.slice(0, 160); S.wxNoteTouched = true; update(); });
     $('#multiText').addEventListener('input', e => { S.multi.reasonText = e.target.value.slice(0, 40); update(); });
@@ -388,7 +382,7 @@
   window.TowApp = { result: calcAll, state: S, km: kmNum, toast, reset: resetAll, smsHref, summaryText };
 
   /* ── 시작 ── */
-  buildTiers(); buildChips(); buildLists(); bind(); update();
+  buildTiers(); buildLists(); bind(); update();
   (function showVersion() {
     $('#ver').textContent = APP_VERSION;
     if (window.WhatsNew && window.APP_CHANGELOG) WhatsNew.init({ list: window.APP_CHANGELOG, version: APP_VERSION, key: 'tc.ver' });

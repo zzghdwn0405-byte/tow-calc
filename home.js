@@ -14,6 +14,7 @@
     $('#main').hidden = v !== 'calc';
     $('#dock').hidden = v !== 'calc';
     $('#homeBtn').hidden = v === 'home';
+    $('#calcReset').hidden = v !== 'calc';
     document.documentElement.setAttribute('data-view', v);
     window.scrollTo(0, 0);
     if (v === 'home') renderHome();
@@ -106,6 +107,14 @@
     $('#hBox').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
     $('#hMore').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
     $('#hGear').addEventListener('click', openGear);
+    /* 계산 화면 위쪽 「초기화」 — 실수로 지우지 않게 두 번 눌러야 한다 */
+    const cr = $('#calcReset'); let carm = 0;
+    cr.addEventListener('click', () => {
+      const rb = $('#resetBtn');
+      if (!carm) { cr.textContent = '한 번 더'; cr.classList.add('armed'); carm = setTimeout(() => { carm = 0; cr.textContent = '초기화'; cr.classList.remove('armed'); }, 3000); return; }
+      clearTimeout(carm); carm = 0; cr.textContent = '초기화'; cr.classList.remove('armed');
+      rb.click(); rb.click();
+    });
     $('#hTax').addEventListener('click', () => { if (window.TowTax) TowTax.open(); });
     $('#hCt').addEventListener('click', () => { if (window.TowContacts) TowContacts.open(); });
     $('#hRecentList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && window.TowBox) TowBox.openView(b.dataset.id); });

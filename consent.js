@@ -223,7 +223,17 @@
 
   /* ── 화면 ── */
   let panel, cv, sign, rt = 0;
-  const paint = () => { const w = panel && $('#csEditWarn', panel); if (w) w.hidden = !A.result().manual; U.fonts().then(loadSig).then(() => { if (cv) draw(cv); }); };
+  /* 서명이 아직 없거나(또는 서명한 뒤 내용이 바뀌어 다시 받아야 할 때) 미리보기의 서명란을 깜빡여서 여기를 누르라고 알려 준다 */
+  function blink() {
+    const el = panel && $('#csBlink', panel);
+    if (!el || !cv || !signRect || !cv.width) return;
+    el.hidden = signed() && !stale();
+    el.style.left = (signRect.x0 / cv.width * 100) + '%';
+    el.style.top = (signRect.y0 / cv.height * 100) + '%';
+    el.style.width = ((signRect.x1 - signRect.x0) / cv.width * 100) + '%';
+    el.style.height = ((signRect.y1 - signRect.y0) / cv.height * 100) + '%';
+  }
+  const paint = () => { const w = panel && $('#csEditWarn', panel); if (w) w.hidden = !A.result().manual; U.fonts().then(loadSig).then(() => { if (cv) { draw(cv); blink(); } }); };
   const repaint = () => { clearTimeout(rt); rt = setTimeout(paint, 120); };
 
   const FIELDS = [
@@ -243,7 +253,7 @@
       <header class="dtop"><button type="button" class="tbtn sq" id="csClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>구난동의서</h2></header>
       <div class="dbody">
         <p class="dwarn" id="csEditWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
-        <div class="dpv"><div class="pvbox"><canvas id="csCv" aria-label="구난동의서 미리보기"></canvas></div><button type="button" class="zoom" id="csZoom">크게 보기</button></div>
+        <div class="dpv"><div class="pvbox"><div class="pvw"><canvas id="csCv" aria-label="구난동의서 미리보기"></canvas><i class="cs-blink" id="csBlink" hidden aria-hidden="true"><b>여기를 눌러 서명</b></i></div></div><button type="button" class="zoom" id="csZoom">크게 보기</button></div>
         <div class="dform">
           <p class="cs-warn" id="csWarn" hidden></p>
           <p class="cs-ok" id="csOkMsg" hidden></p>
@@ -262,7 +272,7 @@
       if (!signRect) return;
       const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
       if (x < signRect.x0 || x > signRect.x1 || y < signRect.y0 || y > signRect.y1) return;
-      if (signed()) { A.toast('이미 서명받았어요. 다시 받으려면 아래 「다시 서명 받기」를 눌러 주세요'); return; }
+      if (signed() && !stale()) { A.toast('이미 서명받았어요. 다시 받으려면 아래 「다시 서명 받기」를 눌러 주세요'); return; }
       openSign();
     });
 
@@ -381,6 +391,7 @@
   }
   function status() {
     if (!panel) return;
+    blink();
     const warn = $('#csWarn'), ok = $('#csOkMsg'), btn = $('#csSignBtn');
     const st = stale();
     warn.hidden = !st; ok.hidden = !(signed() && !st);
