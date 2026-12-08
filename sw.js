@@ -1,6 +1,6 @@
 /* 견인비 계산기 서비스워커 — 인터넷이 약한 현장에서도 열리도록 화면·요금표·아이콘을 저장해 둔다.
    내용을 고치면 CACHE 이름(tow-calc-vN)과 app.js 의 APP_VERSION 을 같이 올린다. */
-const CACHE = 'tow-calc-v8-7';
+const CACHE = 'tow-calc-v8-8';
 const ASSETS = [
   './',
   './index.html',
@@ -69,17 +69,24 @@ self.addEventListener('fetch', event => {
   })));
 });
 
+/* 서버가 주소를 다른 주소로 넘겨 준(리다이렉트) 응답은 화면 요청에 그대로 돌려주면 크롬이 거부한다
+   (Cloudflare Pages 는 /index.html 을 / 로 넘긴다). 내용만 꺼내 새 응답으로 감싸서 쓴다. */
+function clean(res) {
+  if (!res || !res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
 function networkFirst(req) {
-  const key = req.mode === 'navigate' ? './index.html' : req;
+  const key = req.mode === 'navigate' ? './' : req;
   return new Promise(resolve => {
     let done = false;
     const finish = r => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
-    const fromCache = () => caches.match(key);
+    const fromCache = () => caches.match(key).then(clean);
     const timer = setTimeout(() => { fromCache().then(hit => { if (hit) finish(hit); }); }, 3500);
     // 첫 화면(navigate)도 브라우저 HTTP 캐시를 거치지 않고 서버에 새 것이 있는지 확인한다.
     fetch(req.mode === 'navigate' ? new Request(key, { cache: 'no-cache' }) : req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
-      finish(res);
+      finish(clean(res));
     }).catch(() => fromCache().then(hit => finish(hit || Response.error())));
   });
 }
