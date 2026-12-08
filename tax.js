@@ -323,16 +323,24 @@
     const used = r.used, files = ht ? Math.max(1, Math.ceil(used.length / HT_MAX)) : 1;
     const t = { supply: 0, tax: 0, total: 0 }; used.forEach(b => { const s = split(b.total); t.supply += s.supply; t.tax += s.tax; t.total += s.total; });
     const lines = [];
+    const note = '※ 이 화면은 내용 확인용 미리보기 서식입니다. 실제로 내려받는 엑셀(.xlsx)은 국세청 홈택스 일괄발급(59칸) 양식에 맞춰 만들어져요.';
+    lines.push(`<p class="txnote">${note}</p>`);
     lines.push(`<p class="dnote"><b>${DEST[dest]}</b> · ${esc(rangeText())} · 파일 ${files}개 (엑셀 .xlsx)</p>`);
     lines.push(`<p class="bxsum">보낼 계산서 <b>${used.length}건</b> · 합계 <b>${num(t.total)}원</b><br>공급가액 <b>${num(t.supply)}원</b> + 부가세 <b>${num(t.tax)}원</b></p>`);
-    if (ht) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">공급자 (우리 회사)</h3><p>${esc(sup.sName)} · 대표 ${esc(sup.sRep)}<br>사업자번호 ${esc(fmtBiz(sup.sReg))}${sup.sAddr ? '<br>' + esc(sup.sAddr) : ''}${sup.sEmail ? '<br>' + esc(sup.sEmail) : ''}</p></div></div>`);
+    const row = (l, v) => `<tr><th>${l}</th><td>${v ? esc(v) : '<i class="txblank">-</i>'}</td></tr>`;
+    const party = (cls, title, o) => `<table class="txp ${cls}"><caption>${title}</caption>${row('등록번호', o.reg ? fmtBiz(o.reg) : '')}${row('상호', o.name)}${row('성명(대표)', o.rep)}${row('사업장 주소', o.addr)}${row('업태 · 종목', [o.biz, o.item].filter(Boolean).join(' · '))}${o.email ? row('이메일', o.email) : ''}</table>`;
     used.forEach(b => {
-      const s = split(b.total), k = nameOf(b, st.cp), cp = cpOf(keyOf(b));
-      lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">${dstr(b.ts)} · ${esc(k || '(상대방 없음)')}</h3>
-        <p>${esc([b.carNo, b.carName].filter(Boolean).join(' '))}${cp.reg ? '<br>상대 사업자번호 ' + esc(fmtBiz(cp.reg)) + (cp.rep ? ' · 대표 ' + esc(cp.rep) : '') : ''}</p>
-        <p class="txamt">공급가액 <b>${num(s.supply)}</b> + 부가세 <b>${num(s.tax)}</b> = <b>${num(s.total)}원</b></p>
-        <p class="hint">${ht ? (b.paid ? '영수(01) · 현금 ' + num(s.total) + '원' : '청구(02) · 외상미수금 ' + num(s.total) + '원') + ' · 일반 세금계산서(01)' : (b.paid ? '입금완료' : '미입금')}</p></div></div>`);
+      const s = split(b.total), cp = cpOf(keyOf(b)), d = new Date(b.ts);
+      const ymdS = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      lines.push(`<article class="txinv"><h3>전자세금계산서 <small>(일반)</small></h3>
+        ${party('sup', '공급자', { reg: sup.sReg, name: sup.sName, rep: sup.sRep, addr: sup.sAddr, biz: sup.sBiz, item: sup.sItem, email: sup.sEmail })}
+        ${party('rcv', '공급받는자', { reg: cp.reg, name: nameOf(b, st.cp), rep: cp.rep, addr: cp.addr, biz: cp.biz, item: cp.item, email: cp.email })}
+        <table class="txsum"><tr><th>작성일자</th><th>공급가액</th><th>세액</th></tr><tr><td>${ymdS}</td><td>${num(s.supply)}</td><td>${num(s.tax)}</td></tr></table>
+        <table class="txit"><tr><th>일</th><th>품목</th><th>수량</th><th>단가</th><th>공급가액</th><th>세액</th></tr><tr><td>${String(d.getDate()).padStart(2, '0')}</td><td>${esc(ITEM)}</td><td>1</td><td>${num(s.supply)}</td><td>${num(s.supply)}</td><td>${num(s.tax)}</td></tr></table>
+        <p class="txbik">비고 · ${esc([b.carNo, b.carName].filter(Boolean).join(' ')) || '-'}</p>
+        <table class="txtot"><tr><th>합계금액</th><td class="big">${num(s.total)}원</td></tr><tr><th>${b.paid ? '현금' : '외상미수금'}</th><td>${num(s.total)}원 · 이 금액을 <b>${b.paid ? '영수' : '청구'}</b>함${ht ? ' (' + (b.paid ? '01' : '02') + ')' : ''}</td></tr></table></article>`);
     });
+    lines.push(`<p class="txnote">${note}</p>`);
     if (r.skipped.length) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">양식에서 빠지는 계산서 ${r.skipped.length}건</h3>${r.skipped.map(x => `<p>${dstr(x.b.ts)} · ${esc([x.b.carNo, nameOf(x.b, st.cp)].filter(Boolean).join(' · '))} — <i class="txneed">${esc(x.why)}</i></p>`).join('')}</div></div>`);
     if (dest === 'tax') lines.push(`<div class="pick" id="txCon"><button type="button" data-c="mail"${st.acct.e ? '' : ' disabled'}>메일 쓰기</button><button type="button" data-c="sms"${st.acct.t ? '' : ' disabled'}>문자 쓰기</button><button type="button" data-c="tel"${st.acct.t ? '' : ' disabled'}>전화 걸기</button></div><p class="hint">파일을 만든 뒤 메일·문자로 보내거나, 위 버튼으로 세무사에게 먼저 알릴 수 있어요.</p>`);
     $('#txvBody', view).innerHTML = lines.join('');

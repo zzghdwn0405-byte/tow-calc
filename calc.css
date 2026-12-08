@@ -543,3 +543,23 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 /* 세무 자료는 서류 보기(55) 위에 떠야 한다 */
 #tx{z-index:60}
 #txView{z-index:61}
+/* 세무 자료 미리보기 — 전자세금계산서 서식(확인용). 공급자는 빨강, 공급받는자는 파랑 */
+.txnote{margin:0;padding:10px 12px;border-radius:12px;background:var(--sheet);border:1.5px dashed var(--line2);font-size:13px;line-height:1.5;color:var(--ink2,var(--ink))}
+.txinv{border:2px solid var(--line2);border-radius:14px;background:var(--sheet);padding:12px;display:grid;gap:10px;overflow:hidden}
+.txinv h3{margin:0;text-align:center;font-size:18px;font-weight:800;letter-spacing:-.04em}
+.txinv h3 small{font-size:13px;font-weight:600}
+.txinv table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.txinv caption{caption-side:top;text-align:left;font-weight:800;padding:0 0 4px}
+.txinv th,.txinv td{border:1px solid var(--line2);padding:6px 7px;vertical-align:top;word-break:break-all;line-height:1.35}
+.txinv th{font-weight:700;text-align:center;background:rgba(127,127,127,.1);white-space:nowrap}
+.txp th{width:92px}
+.txp.sup{border:2px solid #C0392B}.txp.sup caption{color:#C0392B}.txp.sup th{background:rgba(192,57,43,.1)}
+.txp.rcv{border:2px solid #2B5FA8}.txp.rcv caption{color:#2B5FA8}.txp.rcv th{background:rgba(43,95,168,.1)}
+:root[data-theme="dark"] .txp.sup,:root[data-theme="dark"] .txp.sup caption{border-color:#FF8A80;color:#FF8A80}
+:root[data-theme="dark"] .txp.rcv,:root[data-theme="dark"] .txp.rcv caption{border-color:#8AB4F8;color:#8AB4F8}
+.txsum td,.txit td{text-align:right}.txsum td:first-child,.txit td:first-child,.txit td:nth-child(2){text-align:center}
+.txit th:first-child,.txit td:first-child{width:30px}.txit th:nth-child(3),.txit td:nth-child(3){width:34px}
+.txit{font-size:12.5px}
+.txbik{margin:0;font-size:13px}
+.txtot th{width:92px}.txtot .big{font-weight:800;font-size:17px}
+.txblank{color:var(--mute,#888);font-style:normal}
