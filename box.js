@@ -375,7 +375,7 @@
     arm($('#mgDel', mg), '이 담당자 지우기', () => {
       if (!mgEdit || !mgEdit.id) return;
       mgSet(mgGet().filter(x => x.id !== mgEdit.id)); if (mgSel === mgEdit.id) mgSel = '';
-      A.toast('담당자를 지웠습니다'); history.back();
+      A.toast('담당자를 지웠습니다'); showMgList(); history.back();
     });
     $('#mgFoot', mg).addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -417,7 +417,7 @@
     if (!mgSet(a)) { er.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; er.hidden = false; return; }
     if (mgMode === 'pick') mgSel = id;
     A.toast('담당자를 저장했습니다');
-    history.back();
+    showMgList(); history.back();   // 목록부터 바로 다시 그리고, 화면 기록은 한 칸 뒤로
   }
   const isMobNo = t => /^(\+?82)?0?1[016789]\d{7,8}$/.test(telOf(t).replace(/^\+82/, '0'));
   const fmtNo = t => { const d = telOf(t).replace(/^\+82/, '0'); return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : String(t).trim(); };
@@ -448,7 +448,7 @@
       if (!add) { er.textContent = '새로 저장할 연락처가 없어요(번호가 없거나 이미 저장돼 있어요).'; er.hidden = false; return; }
       if (!mgSet(list)) { er.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; er.hidden = false; return; }
       A.toast(add + '명을 저장했습니다' + (skip ? ' (' + skip + '명은 건너뜀)' : ''));
-      history.back();
+      showMgList(); history.back();
     } catch (e) { if (!e || e.name !== 'AbortError') { er.textContent = '연락처를 열지 못했어요. 직접 적어 주세요.'; er.hidden = false; } }
   }
   const mgCur = () => mgGet().find(x => x.id === mgSel);
