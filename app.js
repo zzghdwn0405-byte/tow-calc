@@ -397,9 +397,14 @@
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     const hadCtl = !!navigator.serviceWorker.controller;
     let reloaded = false;
+    /* 새 버전이 받아졌을 때: 홈 화면이면 바로 새로고침, 일하는 중(계산·서류·세무 화면 등)이면 건드리지 않고
+       홈으로 돌아왔을 때 새로고침한다 — 쓰는 도중에 첫 화면으로 튕기지 않도록. */
+    const idle = () => { try { return (!window.TowNav || TowNav.view() === 'home') && !document.querySelector('.docpanel:not([hidden])') && document.visibilityState === 'visible'; } catch (e) { return true; } };
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadCtl || reloaded) return;
-      reloaded = true; location.reload();
+      reloaded = true;
+      if (idle()) { location.reload(); return; }
+      const t = setInterval(() => { if (idle()) { clearInterval(t); location.reload(); } }, 2000);
     });
     window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
   }
