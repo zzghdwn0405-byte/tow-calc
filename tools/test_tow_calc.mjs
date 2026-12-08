@@ -12,6 +12,13 @@ const eq = (name, got, want) => {
 const total = inp => F.calc(inp).total;
 const lineOf = (r, key) => (r.lines.find(l => l.key === key) || {}).amount;
 
+/* ── 화면·코드 버전 일치(옛 화면 자동 해제가 이 값을 본다) ── */
+import fs from 'node:fs';
+{ const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8'), app = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8'), sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const hv = (html.match(/name="app-ver" content="([^"]+)"/) || [])[1], av = (app.match(/APP_VERSION = '([^']+)'/) || [])[1], cv = (sw.match(/const CACHE = 'tow-calc-([^']+)'/) || [])[1];
+  eq('index.html app-ver = APP_VERSION', hv, av);
+  eq('sw.js CACHE 가 버전으로 시작', !!cv && cv.indexOf(av) === 0, true); }
+
 /* ── 표 구조 ── */
 eq('거리 행 수(10~100, 5km 단위 = 19행)', F.FARE_ROWS.length, 19);
 eq('거리 행 순서', F.FARE_ROWS.map(r => r[0]), Array.from({ length: 19 }, (_, i) => 10 + i * 5));
