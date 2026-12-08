@@ -3,7 +3,7 @@
    WhatsNew.init({ list, version, key })  — key: 마지막으로 본 버전을 적어 둘 localStorage 이름 */
 (function () {
   'use strict';
-  let CFG = null, el = null, lastFocus = null;
+  let CFG = null, el = null, lastFocus = null, mustAck = false;   // mustAck: 새 버전 안내는 「확인」을 누를 때까지 안 닫히고, 읽었다는 기록도 그때 남긴다
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function build() {
@@ -12,8 +12,8 @@
     el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'wn-h');
     el.innerHTML = '<div class="wn-back" data-wn-close></div><div class="wn-card"><div class="wn-head"><h2 id="wn-h"></h2><p class="wn-sub"></p></div><div class="wn-body"></div><button type="button" class="wn-ok" data-wn-close>확인</button></div>';
     document.body.appendChild(el);
-    el.addEventListener('click', e => { if (e.target.closest('[data-wn-close]')) close(); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && el && !el.hidden) close(); });
+    el.addEventListener('click', e => { const t = e.target.closest('[data-wn-close]'); if (!t) return; if (mustAck && t.classList.contains('wn-back')) return; close(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && el && !el.hidden && !mustAck) close(); });
   }
   function entryHtml(e, fresh) {
     return '<section class="wn-e' + (fresh ? ' fresh' : '') + '"><div class="wn-t"><b class="wn-v">' + esc(e.v) + '</b>' +
@@ -23,6 +23,7 @@
   }
   function show(title, sub, entries, freshCount) {
     if (!el) build();
+    mustAck = freshCount > 0;
     el.querySelector('#wn-h').textContent = title;
     el.querySelector('.wn-sub').textContent = sub || '';
     el.querySelector('.wn-sub').hidden = !sub;
@@ -35,6 +36,7 @@
   }
   function close() {
     if (!el || el.hidden) return;
+    if (mustAck) { mustAck = false; try { localStorage.setItem(CFG.key, CFG.version); } catch (e) {} }
     el.hidden = true;
     document.documentElement.classList.remove('wn-open');
     if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
@@ -48,10 +50,11 @@
   function init(cfg) {
     CFG = cfg;
     let prev = null;
-    try { prev = localStorage.getItem(cfg.key); localStorage.setItem(cfg.key, cfg.version); } catch (e) {}
+    try { prev = localStorage.getItem(cfg.key); if (!prev) localStorage.setItem(cfg.key, cfg.version); } catch (e) {}
     if (prev && prev !== cfg.version) {
       const fresh = since(prev);
       if (fresh.length) show('업데이트됐어요', prev + ' → ' + cfg.version, fresh, fresh.length);
+      else { try { localStorage.setItem(cfg.key, cfg.version); } catch (e) {} }   // 보여 줄 새 내역이 없으면 기록만 맞춘다
     }
   }
   function history() {
