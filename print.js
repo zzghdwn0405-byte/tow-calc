@@ -494,7 +494,7 @@
     const c = cv.getContext('2d');
     c.fillStyle = '#fff'; c.fillRect(0, 0, W * 2, H);
     c.drawImage(a, 0, 0); c.drawImage(b, W, 0);
-    c.save(); c.strokeStyle = '#222'; c.lineWidth = 4; c.setLineDash([18, 12]);
+    c.save(); c.strokeStyle = '#000'; c.lineWidth = 9; c.setLineDash([26, 16]);   // 자르는 가운데 점선은 진하고 굵게
     c.beginPath(); c.moveTo(W, 0); c.lineTo(W, H); c.stroke(); c.restore();
   }
   /* 인쇄·PDF 용 — 종이에 300dpi 면 충분해서 그림을 줄여 만든다(파일이 작아지고 만드는 시간·인쇄 준비도 짧아진다) */
@@ -780,11 +780,12 @@
     const blob = await toBlob(src, 'image/jpeg', 0.92);          // 큰 PNG 는 만드는 데 오래 걸려서 JPEG 로(인쇄 해상도엔 충분)
     let st = document.getElementById('pgStyle');
     if (!st) { st = document.createElement('style'); st.id = 'pgStyle'; document.head.appendChild(st); }
-    st.textContent = a4 ? '@media print{@page{size:A4 landscape;margin:0}#printImg{width:297mm!important;height:210mm!important}}' : '';
+    st.textContent = a4 ? '@media print{@page{size:A4 landscape;margin:0}}' : '';
     const img = $('#printImg'), url = URL.createObjectURL(blob);
     img.onload = () => { setTimeout(() => window.print(), 50); };
     window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
     img.src = url;
+    if (a4 && /Android/i.test(navigator.userAgent)) A.toast('인쇄 화면에서 방향을 「가로」로 바꿔 주세요');   // 안드로이드 인쇄 화면은 종이 방향을 앱이 정할 수 없다
     if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
