@@ -41,37 +41,20 @@
     <button type="button" class="hbtn" id="hBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h17v11.5h-17Z"/><path d="M3.5 8 5.5 4h13l2 4M9.5 12.5h5"/></svg><b>내 서류함</b><small id="hBoxSub">서명받은 서류가 여기에 쌓여요</small></button>
     <button type="button" class="hbtn" id="hCt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg><b>보험사 연락처</b><small>눌러서 바로 전화</small></button>
   </div>
-  <section class="hfuel" id="hFuel" aria-label="오늘 유가" hidden>
-    <button type="button" class="hfsum" id="hFuelBtn" aria-expanded="false" aria-controls="hFuelBody">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M4 20h11M5 10h9"/><path d="M14 8h2.2a1.8 1.8 0 0 1 1.8 1.8v6.2a1.5 1.5 0 0 0 3 0V9l-2.5-2.5"/></svg>
-      <span class="hfx"><b id="hFuelT">오늘 유가 불러오는 중…</b><span class="hfbs" id="hFuelB"></span></span>
-      <svg class="hfchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+  <section class="hwx" id="hWx" aria-label="날씨와 기상특보" hidden>
+    <button type="button" class="hwsum" id="hWxBtn" aria-expanded="false" aria-controls="hWxBody">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 .5 9.5Z"/></svg>
+      <span class="hwx1"><b id="hWxT">날씨 · 기상특보</b><span class="hwsub" id="hWxS">눌러서 내 위치 날씨와 특보를 확인해요</span></span>
+      <svg class="hwchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
-    <div class="hfbody" id="hFuelBody" hidden>
-      <div class="hftabs" id="hFuelTabs" role="tablist" aria-label="유종"></div>
-      <div class="hfnear" id="hFuelNear">
-        <p class="hfpos" id="hFuelPos"></p>
-        <button type="button" class="hfloc" id="hFuelLoc">내 위치로 찾기</button>
-        <div class="hfrad" id="hFuelRad" role="group" aria-label="찾을 거리"></div>
-        <div class="hfsort" id="hFuelSort" role="group" aria-label="목록 차례"></div>
-        <button type="button" class="hffav" id="hFuelFavBtn" aria-pressed="false" hidden>★ 내 카드 되는 곳만 보기</button>
-        <div class="hfnav" id="hFuelNav" role="group" aria-label="길찾기 앱"></div>
-        <div class="hfbig" id="hFuelNB"></div>
-        <label class="hfl"><span>넣을 양</span><input id="hFuelL" inputmode="decimal" autocomplete="off" placeholder="40"><u>L</u></label>
-        <p class="hfout" id="hFuelSave"></p>
-        <div class="hfrank" id="hFuelList"></div>
-      </div>
-      <details class="hfavg" id="hFuelAvg"><summary>평균 시세 · 시·도 비교</summary>
-        <div class="hfbig" id="hFuelBig"></div>
-        <label class="hfsel"><span>지역</span><select id="hFuelSel" aria-label="지역 고르기"></select></label>
-        <div class="hfrank" id="hFuelRank"></div>
-        <div class="hfcalc"><h3 class="hfh">유류비 어림 계산</h3>
-          <div class="hfin"><label><span>거리</span><input id="hFuelKm" inputmode="decimal" autocomplete="off" placeholder="0"><u>km</u></label><label><span>연비</span><input id="hFuelEff" inputmode="decimal" autocomplete="off" placeholder="예) 6"><u>km/L</u></label></div>
-          <p class="hfout" id="hFuelOut"></p></div>
-      </details>
-      <p class="hfn" id="hFuelNote"></p>
+    <div class="hwbody" id="hWxBody" hidden>
+      <p class="hwpos" id="hWxPos"></p>
+      <button type="button" class="hwloc" id="hWxLoc">내 위치 날씨·특보 보기</button>
+      <div id="hWxWarn"></div>
+      <div class="hwnow" id="hWxNow"></div>
+      <p class="hwnote" id="hWxNote"></p>
+      <a class="hwlink" href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리에서 직접 확인</a>
     </div>
-    <div class="hflinks"><button type="button" class="hfind" id="hFuelFind">내 주변 최저가 찾기</button><a href="https://www.opinet.co.kr/" target="_blank" rel="noopener">오피넷 ↗</a></div>
   </section>
   <section class="hrecent" id="hRecent" hidden>
     <div class="hrh"><h2>최근 서류</h2><button type="button" class="hmore" id="hMore">전체 보기</button></div>
@@ -185,7 +168,7 @@
 <script src="contacts.js"></script>
 <script src="setup.js"></script>
 <script src="home.js"></script>
-<script src="fuel.js"></script>
+<script src="weather.js"></script>
 <script src="tour.js"></script>
 </body>
 </html>
