@@ -38,7 +38,7 @@
   const md = ts => { const d = new Date(ts); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
   /* 최근 서류 한 줄 — 왼쪽에 차량번호·보험사·날짜, 오른쪽에 금액 */
   const recentRow = m => '<button type="button" class="hr2" data-id="' + esc(m.id) + '"><span class="hr2m"><b>' + esc(m.carNo || '차량번호 없음') + '</b><small>' +
-    [m.insurer || m.name, md(m.ts), m.type === 'consent' ? '동의서' : (m.paid ? '입금완료' : '미입금')].filter(Boolean).map(esc).join(' · ') +
+    [m.insurer || m.name, md(m.ts), m.type === 'consent' ? '구난동의서' : (m.paid ? '입금완료' : '미입금')].filter(Boolean).map(esc).join(' · ') +
     '</small></span><span class="hr2a ' + (m.type === 'bill' && !m.paid ? 'un' : '') + '">' + num(m.total) + '원</span></button>';
 
   async function renderHome() {
@@ -49,6 +49,7 @@
     sub.hidden = !(r.total > 0);
     sub.textContent = r.total > 0 ? '지금 ' + num(r.total) + '원 (부가세 포함)' : '';
     $('#hNew').hidden = !inProgress();
+    if (window.TowConsent && TowConsent.stage) TowConsent.stage();
     if (!window.TowBox) return;
     const items = await TowBox.list();
     $('#hBoxSub').textContent = items.length ? items.length + '건 저장됨' : '서명받은 서류가 여기에 쌓여요';
@@ -103,6 +104,7 @@
     $('#hCalc').addEventListener('click', () => go('calc'));
     $('#homeBtn').addEventListener('click', () => go('home'));
     $('#hCs').addEventListener('click', () => { if (window.TowConsent) TowConsent.open(); });
+    $('#hRec').addEventListener('click', () => { if (window.TowRec) TowRec.open(); });
     $('#hDoc').addEventListener('click', () => { if (D) D.open(); });
     $('#hBox').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
     $('#hMore').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
@@ -128,7 +130,7 @@
     });
     window.addEventListener('popstate', () => {
       const s = history.state || {};
-      if (s.doc || s.cs || s.bx || s.ct || s.su || s.qs || s.tx) return;   // 서류 화면은 각자 닫는다
+      if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
       if (v !== cur) show(v);
     });

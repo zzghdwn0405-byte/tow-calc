@@ -39,8 +39,9 @@
   <div class="hhead"><span class="hdate" id="hDate"></span><button type="button" class="hgear" id="hGear" aria-label="설정" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.9-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 1.9 1.5a7.7 7.7 0 0 0 0 3l-1.9 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4Z"/></svg></button></div>
   <section class="hsum" aria-label="이번 달 정산"><p class="hsl">이번 달 정산</p><p class="hsn"><b id="hSumN">0</b><span>원</span></p><p class="hss" id="hSumS"></p></section>
   <div class="hcard hflow" role="group" aria-label="서류 만들기 순서">
-    <button type="button" class="hrw" id="hCs"><i class="hno" aria-hidden="true">①</i><span class="hrt"><b>동의서 받기</b><small>출발 전 · 고객 서명</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-    <button type="button" class="hrw" id="hDoc"><i class="hno" aria-hidden="true">②</i><span class="hrt"><b>계산서 만들기</b><small>작업 후 · 보내기 · 인쇄</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="hrw" id="hCs"><i class="hno" aria-hidden="true">①</i><span class="hrt"><b>구난동의서</b><small id="hCsSub">출발 전 · 고객 서명</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="hrw" id="hRec"><i class="hno" aria-hidden="true">②</i><span class="hrt"><b>구난 기록</b><small id="hRecSub">작업 중 · 사진 · 내용</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="hrw" id="hDoc"><i class="hno" aria-hidden="true">③</i><span class="hrt"><b>계산서 만들기</b><small>작업 후 · 보내기 · 인쇄</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
   <section class="hwx" id="hWx" aria-label="날씨와 기상특보" hidden>
     <button type="button" class="hwsum" id="hWxBtn" aria-expanded="false" aria-controls="hWxBody">
@@ -156,8 +157,8 @@
 </main>
 
 <nav class="dock" id="dock" hidden aria-label="서류 만들기">
-  <button type="button" class="dk cs" id="csBtn"><b>① 동의서 받기</b><small>출발 전 · 고객 서명</small></button>
-  <button type="button" class="dk doc" id="docBtn"><b>② 계산서 만들기</b><small>작업 후 · 보내기 · 인쇄</small></button>
+  <button type="button" class="dk cs" id="csBtn" hidden><b>구난동의서로 돌아가기</b><small>계산을 마쳤으면 눌러 주세요</small></button>
+  <button type="button" class="dk doc" id="docBtn"><b>계산서 만들기</b><small>작업 후 · 보내기 · 인쇄</small></button>
 </nav>
 
 <div class="toast" id="toast" role="status"></div>

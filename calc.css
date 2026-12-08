@@ -867,3 +867,18 @@ html[data-view][data-theme="dark"] .docpanel .dtabs button[aria-selected="true"]
 .pho-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .pho-b .btn{min-height:52px}
 .pho-t{margin:10px 0 0;font-size:14px;line-height:1.5;color:var(--ink3)}
+
+/* ── v10 보정: 구난동의서 → 구난 기록 → 계산서 3단계 ── */
+.dock{grid-template-columns:1fr}
+.dk[hidden]{display:none!important}
+html[data-view="calc"] .dock .dk.doc{background:var(--h-blue);color:#fff}
+html[data-view="calc"] .dock .dk.doc small{color:#fff}
+#rc{z-index:52}
+#doc{z-index:54}
+#rc .dsum{max-width:none;margin:2px 0 12px}
+@media (min-width:900px){#rc .dbody{display:block;max-width:680px}}
+#rc .dpho{max-width:none;margin:0 0 12px}
+.rc-t{margin:2px 0 10px;font-size:14px;line-height:1.55;color:var(--ink3)}
+.rc-now{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font-size:14.5px;font-weight:800}
+html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color:#7DB2FF}
+.cs-next{margin-top:10px}

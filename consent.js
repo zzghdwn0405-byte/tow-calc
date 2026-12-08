@@ -257,6 +257,7 @@
         <div class="dform">
           <p class="cs-warn" id="csWarn" hidden></p>
           <p class="cs-ok" id="csOkMsg" hidden></p>
+          <button type="button" class="btn wide cs-next" id="csNext" style="display:none">구난 기록 열기<small>작업 중 · 사진 · 내용</small></button>
           <p class="hint cs-tap">미리보기의 서명 칸을 눌러도 바로 서명 화면이 열려요.</p>
           <button type="button" class="btn wide" id="csSignBtn">고객 서명 받기<small>금액을 보여 주고 폰에서 바로 서명</small></button>
           <details class="dg" open data-g="csinfo"><summary>차량·구난 정보</summary><p class="hint">표준계산서와 같이 저장돼요. 적은 내용은 자동 저장돼요.</p><div class="dfs">${FIELDS.map(fieldHtml).join('')}${roleHtml}${nameHtml}</div></details>
@@ -307,7 +308,7 @@
     $('#csPrint', panel).addEventListener('click', doPrint);
     $('#csSignBtn', panel).addEventListener('click', openSign);
     panel.addEventListener('keydown', e => { if (e.key === 'Escape' && sign.hidden) close(); });
-    window.addEventListener('popstate', () => { if (sign && !sign.hidden) { hideSign(); return; } if (panel && !panel.hidden) hide(); });
+    window.addEventListener('popstate', () => { if (sign && !sign.hidden) { hideSign(); return; } if (panel && !panel.hidden && !(history.state && (history.state.cs || history.state.rc))) hide(); });
     const clr = $('#csClear', panel); let armed = 0;
     clr.addEventListener('click', () => {
       if (!armed) {
@@ -401,10 +402,15 @@
     }
     if (signed() && !st) ok.textContent = '서명 받음 · ' + stamp(C.signedAt) + ' · ' + C.custName + '(' + C.role + ') · 총 ' + num(C.snap.total) + '원';
     btn.firstChild.textContent = signed() ? '다시 서명 받기' : '고객 서명 받기';
+    const sent = signed() && !st, ft = $('.dact', panel), nx = $('#csNext', panel);
+    if (ft) ft.style.display = sent ? '' : 'none';   // 서명 전에는 동의서만 — 보내기 버튼은 서명을 받은 뒤에 나온다
+    if (nx) nx.style.display = sent ? '' : 'none';
+    stageSync();
   }
 
   function open() {
     if (!panel) build();
+    fromCs = false; dockSync();
     sync(); status();
     panel.hidden = false;
     document.documentElement.classList.add('doc-open');
@@ -419,7 +425,7 @@
     const L = live();
     if (L.need || !(L.total > 0)) {
       A.toast(L.need ? '먼저 계산기에서 ' + L.need : '먼저 계산기에서 금액을 계산해 주세요');
-      if (window.TowNav && TowNav.view() !== 'calc') { close(); setTimeout(() => TowNav.go('calc'), 350); }   // 홈에서 눌렀으면 계산 화면으로 보내 준다
+      if (window.TowNav && TowNav.view() !== 'calc') { close(); setTimeout(() => { TowNav.go('calc'); fromCs = true; dockSync(); }, 350); }   // 홈에서 눌렀으면 계산 화면으로 보내 준다(계산이 끝나면 아래 버튼으로 돌아온다)
       return;
     }
     sign.hidden = false;
@@ -450,11 +456,98 @@
     loadSig().then(() => {
       closeSign(); sync(); status(); paint();
       A.toast('서명을 받았습니다. 서류함에도 저장했어요');
+      setTimeout(openRec, 350);   // 서명이 끝나면 바로 구난 기록 화면을 새로 연다
       if (window.TowBox) U.fonts().then(() => { const oc = document.createElement('canvas'); draw(oc); TowBox.saveConsent(oc); });
     });
   }
 
-  window.TowConsent = { open, close, draw, live, state: C };
+
+  /* ── 구난 기록 — 서명이 끝난 뒤 작업하면서 적는 화면(작업 내용·시각·현장 사진). 적은 내용은 표준계산서에 그대로 들어간다 ── */
+  const RLS = 'tc.rec';
+  let rc = null, rphui = null;
+  const recDone = () => { try { const s = JSON.parse(localStorage.getItem(RLS) || 'null'); return !!(s && s.day === U.today() && s.done); } catch (e) { return false; } };
+  const setDone = v => { try { localStorage.setItem(RLS, JSON.stringify({ day: U.today(), done: !!v })); } catch (e) {} stageSync(); };
+  D.hooks.push(() => { setDone(false); if (rc) rsync(); });
+  const RF = [['startDT', '견인 시작 일시', 'dt'], ['endDT', '견인 도착 일시', 'dt'], ['lowerWork', '하체작업 내용', 'text', ''], ['safetyNote', '안전조치 내용', 'text', '비우면 자동으로 적어요'], ['craneState', '구난 상태', 'sel'], ['winchNote', '윈치 작업 내용', 'text', '']];
+  const CRANE = ['전복', '전도', '추락'];
+  const nowLocal = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  const rfield = f => f[2] === 'sel'
+    ? `<div class="fld"><span class="fl">${f[1]}</span><div class="pick" data-rsel="${f[0]}">${CRANE.map(o => `<button type="button" data-v="${o}" aria-pressed="false">${o}</button>`).join('')}</div></div>`
+    : `<label class="fld" for="rc_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="rc_${f[0]}" data-rc="${f[0]}" type="${f[2] === 'dt' ? 'datetime-local' : 'text'}"${f[3] ? ` placeholder="${f[3]}"` : ''} autocomplete="off">${f[2] === 'dt' ? `<button type="button" class="rc-now" data-now="${f[0]}">지금</button>` : ''}</span></label>`;
+  function rsync() {
+    if (!rc) return;
+    $$('[data-rc]', rc).forEach(inp => { if (document.activeElement !== inp) inp.value = P[inp.dataset.rc] || ''; });
+    $$('[data-rsel]', rc).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.rsel] === b.dataset.v))));
+    const el = $('#rcSum', rc), L = signed() ? C.snap : live();
+    const top = [String(P.carNo || '').trim() || '차량번호 미입력', [P.from, P.to].filter(Boolean).join(' → ')].filter(Boolean).join(' · ');
+    el.innerHTML = '<span><b></b><small></small></span><strong></strong>';
+    $('b', el).textContent = top;
+    $('small', el).textContent = signed() ? (stale() ? '서명 뒤 금액이 바뀌었어요 · 다시 서명 필요' : '서명 받음 · ' + stamp(C.signedAt) + ' · ' + C.custName) : '아직 서명 전';
+    $('strong', el).textContent = num(L.total) + '원';
+  }
+  function buildRec() {
+    rc = document.createElement('section');
+    rc.id = 'rc'; rc.className = 'docpanel'; rc.hidden = true;
+    rc.setAttribute('role', 'dialog'); rc.setAttribute('aria-modal', 'true'); rc.setAttribute('aria-label', '구난 기록');
+    rc.innerHTML = `
+      <header class="dtop"><button type="button" class="tbtn sq" id="rcClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>구난 기록</h2></header>
+      <div class="dbody">
+        <div class="dsum" id="rcSum" aria-live="polite"></div>
+        <p class="rc-t">작업하면서 적는 화면이에요. 사진과 내용은 이 폰에 저장되고, 계산서를 만들 때 그대로 들어가요.</p>
+        <div id="rcPho" class="dpho"></div>
+        <div class="dform"><details class="dg" open><summary>작업 기록</summary><div class="dfs">${RF.map(rfield).join('')}</div></details></div>
+      </div>
+      <footer class="dact two"><button type="button" class="btn ghost" id="rcLater">닫기</button><button type="button" class="btn" id="rcDone">작업 끝 · 계산서 만들기</button></footer>`;
+    document.body.appendChild(rc);
+    $$('[data-rc]', rc).forEach(inp => inp.addEventListener('input', () => { P[inp.dataset.rc] = inp.value; D.save(); }));
+    rc.addEventListener('click', e => {
+      const n = e.target.closest('[data-now]');
+      if (n) { const k = n.dataset.now; P[k] = nowLocal(); D.save(); rsync(); return; }
+      const b = e.target.closest('[data-rsel] button'); if (!b) return;
+      const k = b.parentElement.dataset.rsel; P[k] = P[k] === b.dataset.v ? '' : b.dataset.v; D.save(); rsync();
+    });
+    $('#rcClose', rc).addEventListener('click', closeRec);
+    $('#rcLater', rc).addEventListener('click', closeRec);
+    $('#rcDone', rc).addEventListener('click', () => { setDone(true); D.open(); });
+    rc.addEventListener('keydown', e => { if (e.key === 'Escape') closeRec(); });
+    window.addEventListener('popstate', () => {
+      const s = history.state || {};
+      if (rc && !rc.hidden && !s.rc) hideRec();
+      else if (rc && !rc.hidden) setTimeout(() => document.documentElement.classList.add('doc-open'), 0);
+    });
+  }
+  function openRec() {
+    if (!rc) buildRec();
+    rsync();
+    if (!rphui && window.TowBox && TowBox.photoUI) rphui = TowBox.photoUI($('#rcPho', rc), () => 'draft');
+    if (rphui) rphui.render();
+    rc.hidden = false;
+    document.documentElement.classList.add('doc-open');
+    try { history.pushState({ rc: 1 }, ''); } catch (e) {}
+    $('.dbody', rc).scrollTop = 0;
+    $('#rcClose', rc).focus();
+  }
+  function hideRec() { rc.hidden = true; if (!document.querySelector('.docpanel:not([hidden])')) document.documentElement.classList.remove('doc-open'); }
+  function closeRec() { if (history.state && history.state.rc) history.back(); else hideRec(); }
+
+  /* 홈의 「구난동의서 · 구난 기록」 줄에 지금 상태를 보여 준다 */
+  function stageSync() {
+    const a = $('#hCsSub'), b = $('#hRecSub');
+    if (a) a.textContent = signed() ? (stale() ? '금액이 바뀌었어요 · 다시 서명' : '서명 받음 · ' + (C.custName || '')) : '출발 전 · 고객 서명';
+    if (b) b.textContent = recDone() ? '기록 완료' : '작업 중 · 사진 · 내용';
+  }
+  /* 계산 화면 아래는 「계산서 만들기」 하나만 둔다. 홈에서 구난동의서를 열었다가 금액이 없어 계산 화면으로 온 경우에만 「구난동의서로 돌아가기」를 보여 준다 */
+  let fromCs = false;
+  function dockSync() { const a = $('#csBtn'), b = $('#docBtn'); if (a) a.hidden = !fromCs; if (b) b.hidden = fromCs; }
+  (function () {
+    const dk = $('#dock');
+    if (dk && window.MutationObserver) new MutationObserver(() => { if (dk.hidden) fromCs = false; dockSync(); }).observe(dk, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+
+  window.TowConsent = { open, close, draw, live, state: C, stage: stageSync };
+  window.TowRec = { open: openRec, close: closeRec };
   const btn = $('#csBtn');
   if (btn) btn.addEventListener('click', open);
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#csNext')) openRec(); });
+  stageSync(); dockSync();
 })();
