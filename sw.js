@@ -35,7 +35,10 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // 브라우저 HTTP 캐시에 남은 옛 파일이 새 캐시에 들어가지 않도록 매번 서버에서 새로 받는다.
+  event.waitUntil(caches.open(CACHE).then(c => Promise.all(ASSETS.map(a =>
+    fetch(new Request(a, { cache: 'reload' })).then(r => { if (!r.ok) throw new Error(a); return c.put(a, r); })
+  ))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', event => {
@@ -73,7 +76,8 @@ function networkFirst(req) {
     const finish = r => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };
     const fromCache = () => caches.match(key);
     const timer = setTimeout(() => { fromCache().then(hit => { if (hit) finish(hit); }); }, 3500);
-    fetch(req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(res => {
+    // 첫 화면(navigate)도 브라우저 HTTP 캐시를 거치지 않고 서버에 새 것이 있는지 확인한다.
+    fetch(req.mode === 'navigate' ? new Request(key, { cache: 'no-cache' }) : req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' }).then(res => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
       finish(res);
     }).catch(() => fromCache().then(hit => finish(hit || Response.error())));
