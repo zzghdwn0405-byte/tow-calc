@@ -629,7 +629,7 @@
       <div class="dbody">
         <div class="dsum" id="docSum" aria-live="polite"></div>
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
-        <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><b id="docInsVal">선택하세요</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden>${INS.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">직접 입력<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
+        <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><b id="docInsVal">선택하세요</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden>${INS.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">기타 (직접 입력)<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div id="docPho" class="dpho"></div>
         <div class="dform">
@@ -649,7 +649,7 @@
     cv = $('#docCv');
 
     $$('[data-f]', panel).forEach(inp => {
-      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') { const iv = $('#docInsVal', panel); iv.textContent = inp.value.trim() || '직접 입력'; iv.classList.toggle('on', !!inp.value.trim()); } save(); repaint(); });
+      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') { const iv = $('#docInsVal', panel); iv.textContent = inp.value.trim() || '기타 (직접 입력)'; iv.classList.toggle('on', !!inp.value.trim()); } save(); repaint(); });
     });
     panel.addEventListener('click', e => {
       if (e.target.closest('#docInsBtn')) { const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); return; }
@@ -718,7 +718,7 @@
     $$('[data-chk]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.chk].indexOf(b.dataset.v) >= 0))));
     const own = insOwn || !!(P.insurer && INS.indexOf(P.insurer) < 0);   // 목록에 없는 이름이 들어 있으면 직접 입력으로 본다
     $$('#docIns button', panel).forEach(b => b.setAttribute('aria-selected', String(b.dataset.ins ? (!own && P.insurer === b.dataset.ins) : own)));
-    const iv = $('#docInsVal', panel); iv.textContent = P.insurer || (own ? '직접 입력' : '선택하세요'); iv.classList.toggle('on', !!P.insurer);
+    const iv = $('#docInsVal', panel); iv.textContent = P.insurer || (own ? '기타 (직접 입력)' : '선택하세요'); iv.classList.toggle('on', !!P.insurer);
     $('#docInsIn', panel).hidden = !own;
   }
   function open() {
