@@ -843,3 +843,4 @@ html[data-view] .docpanel .bxamt small.unpaid{background:var(--hivis);color:var(
 .docpanel .cs-pad{border-color:#3182F6}
 #ctEdit{background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);border:0;border-radius:12px}
 html[data-view][data-theme="dark"] #ctEdit{background:rgba(49,130,246,.18);color:#7DB2FF}
+html[data-view][data-theme="dark"] .docpanel .dtabs button[aria-selected="true"]{background:rgba(49,130,246,.18);color:#7DB2FF}
