@@ -502,8 +502,19 @@
     download(blob, name); return 'saved';
   }
 
+  /* 계산서와 현장 사진을 각각 별개의 파일로 한 번에 공유한다(합치지 않는다). items: [{blob,name}] — 계산서가 맨 앞 */
+  async function deliverMany(items, title) {
+    const files = items.map(x => new File([x.blob], x.name, { type: x.blob.type }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files, title: title || '견인 요금 표준계산서' }); return 'shared'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    }
+    for (let i = 0; i < items.length; i++) { download(items[i].blob, items[i].name); await new Promise(r => setTimeout(r, 400)); }
+    return 'saved';
+  }
+
   /* ── 화면(전체 화면 패널) ── */
-  let cv, panel, rt = 0, ready = null, view = 'bill';
+  let cv, panel, rt = 0, ready = null, view = 'bill', phui = null;
   const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
   function warnSync() { const w = $('#docWarn', panel); if (w) w.hidden = !A.result().manual; }   // 금액을 직접 고쳤으면 안내를 눈에 띄게 보여 준다(양식 이미지에는 넣지 않는다)
   let cvState = '';   // cv 에 지금 최신 계산서가 그려져 있으면 'bill' — PDF·인쇄 때 같은 그림을 또 그리지 않으려고
@@ -551,6 +562,7 @@
         <div class="dsum" id="docSum" aria-live="polite"></div>
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
+        <div id="docPho" class="dpho"></div>
         <div class="dform">
           <div class="dpaper"><span class="fl">인쇄·PDF 용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 가로 · 계산서 + 산출 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 한 장 · 계산서만</button></div><p class="hint">A4에 인쇄하면 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「스캔본 보내기」는 계산서만 보내요.</p></div>
           <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 양식을 이미지로 만들어 카톡 등으로 바로 보내요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요. 적은 내용은 자동 저장돼요.</p>
@@ -612,6 +624,7 @@
   function clearCase() {
     ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
     P.date = today(); save();
+    if (window.TowBox && TowBox.photos) TowBox.photos.delDoc('draft').then(() => { if (phui) phui.render(); }).catch(() => {});
     if (panel) { sync(); repaint(); }
     (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });
   }
@@ -630,6 +643,8 @@
     document.documentElement.classList.add('doc-open');
     try { history.pushState({ doc: 1 }, ''); } catch (e) {}
     paint();
+    if (!phui && window.TowBox && TowBox.photoUI) phui = TowBox.photoUI($('#docPho', panel), () => 'draft');
+    if (phui) phui.render();
     $('#docClose', panel).focus();
   }
   function hide() { panel.hidden = true; document.documentElement.classList.remove('doc-open'); }
@@ -641,9 +656,12 @@
     const name = fileBase();
     try {
       if (kind === 'png') {
-        const r = await deliver(await toBlob(cv, 'image/png'), name + '.png');
-        if (r === 'saved') A.toast('스캔본 이미지를 저장했습니다');
-        if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
+        const bill = await toBlob(cv, 'image/png');
+        const ph = phui ? await phui.selected() : [];   // 붙인 사진은 합치지 않고 계산서 뒤에 한 장씩 따로 보낸다
+        const r = ph.length ? await deliverMany([{ blob: bill, name: name + '.png' }].concat(ph.map((p, i) => ({ blob: p.blob, name: TowBox.phName({ ts: Date.now(), carNo: P.carNo }, i) }))))
+          : await deliver(bill, name + '.png');
+        if (r === 'saved') A.toast(ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다');
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
       } else {
         let src = cv;
         if (paper() === 'a4') { src = document.createElement('canvas'); drawSheet(src, cv); }
@@ -652,7 +670,7 @@
         const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), src.width, src.height);
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
-        if (r !== 'cancel' && window.TowBox) TowBox.saveBill(cv);
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
@@ -686,7 +704,7 @@
     if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
-  window.TowDoc = { open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();

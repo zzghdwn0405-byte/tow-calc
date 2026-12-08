@@ -844,3 +844,23 @@ html[data-view] .docpanel .bxamt small.unpaid{background:var(--hivis);color:var(
 #ctEdit{background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);border:0;border-radius:12px}
 html[data-view][data-theme="dark"] #ctEdit{background:rgba(49,130,246,.18);color:#7DB2FF}
 html[data-view][data-theme="dark"] .docpanel .dtabs button[aria-selected="true"]{background:rgba(49,130,246,.18);color:#7DB2FF}
+
+/* ═══ v10 현장 사진 — 계산서마다 붙여 두고, 보낼 때 체크한 사진만 한 장씩 따로 보낸다 ═══ */
+.dpho{max-width:560px;margin:0 auto 14px}
+.pho{padding:16px 18px 14px;border-radius:18px;background:var(--sheet)}
+.pho-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.pho-h b{font-size:17px;font-weight:800;letter-spacing:-.03em}
+.pho-h small{font-size:14px;font-weight:600;color:var(--ink3)}
+.pho-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pho-g:empty{display:none}
+.pho-c{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--line)}
+.pho-s{position:relative;display:block;width:100%;height:100%;padding:0;border:0;background:transparent}
+.pho-s img{display:block;width:100%;height:100%;object-fit:cover;transition:opacity .12s}
+.pho-s[aria-pressed="false"] img{opacity:.4}
+.pho-s::after{content:'';position:absolute;left:8px;top:8px;width:26px;height:26px;box-sizing:border-box;border-radius:13px;border:2px solid #fff;background:rgba(0,0,0,.35)}
+.pho-s[aria-pressed="true"]::after{content:'';background:#3182F6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/16px no-repeat}
+.pho-x{position:absolute;right:4px;top:4px;min-width:40px;height:40px;padding:0 6px;border:0;border-radius:20px;background:rgba(0,0,0,.5);color:#fff;font-size:22px;line-height:1}
+.pho-x.armed{background:#E5484D;font-size:14px;font-weight:800;padding:0 12px}
+.pho-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pho-b .btn{min-height:52px}
+.pho-t{margin:10px 0 0;font-size:14px;line-height:1.5;color:var(--ink3)}
