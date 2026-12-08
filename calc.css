@@ -534,6 +534,11 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .hfnav button[aria-pressed="true"]{background:var(--wash);border-color:var(--sign);color:var(--sign)}
 .hfrad button{min-height:46px;border:2px solid var(--line2);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:15px;font-weight:800}
 .hfrad button[aria-pressed="true"]{background:var(--wash);border-color:var(--sign);color:var(--sign)}
+.hfsort{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:6px}
+.hfsort[hidden]{display:none}
+.hfsort button{min-height:44px;border:2px solid var(--line2);border-radius:999px;background:var(--sheet);color:var(--ink2);font-size:14px;font-weight:800;letter-spacing:-.03em;padding:0 4px}
+.hfsort button:active{background:var(--wash)}
+.hfsort button[aria-pressed="true"]{background:var(--wash);border-color:var(--sign);color:var(--sign)}
 .hfl{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 12px;border:2px solid var(--line2);border-radius:12px;background:var(--sheet)}
 .hfl span{flex:none;font-size:14px;font-weight:700;color:var(--ink2)}
 .hfl input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font-size:19px;font-weight:800;text-align:right;outline:0}
