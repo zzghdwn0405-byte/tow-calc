@@ -14,6 +14,10 @@ button small{display:block;font-weight:400;opacity:.9}
 <button data-k="B">B. 영문 파일명<small>PNG 2480×3508 · tow_bill.png</small></button>
 <button data-k="C">C. JPEG<small>2480×3508 · 영문 파일명 · 용량 작음</small></button>
 <button data-k="D">D. 작은 PNG<small>1240×1754 · 영문 파일명</small></button>
+<button data-k="E">E. 제목 없이<small>PNG 1240×1754 · title 빼고 파일만</small></button>
+<button data-k="F">F. 아주 작은 그림<small>PNG 200×280 · title 빼고 파일만</small></button>
+<button data-k="G">G. 글자만<small>그림 없이 글자 한 줄</small></button>
+<button data-k="H">H. 사진 크기 JPEG<small>3000×4000 · 사진 크기 · title 빼고 파일만</small></button>
 <div id="log">결과가 여기에 나옵니다.</div>
 <script>
 const log=t=>{document.getElementById('log').textContent+='\n'+t};
@@ -27,18 +31,22 @@ function make(w,h){
   return cv;
 }
 const toBlob=(cv,t,q)=>new Promise(r=>cv.toBlob(r,t,q));
-const spec={A:[2480,3508,'image/png','견인계산서_20261209_12가3456.png'],B:[2480,3508,'image/png','tow_bill.png'],C:[2480,3508,'image/jpeg','tow_bill.jpg'],D:[1240,1754,'image/png','tow_bill_small.png']};
+const spec={A:[2480,3508,'image/png','견인계산서_20261209_12가3456.png'],B:[2480,3508,'image/png','tow_bill.png'],C:[2480,3508,'image/jpeg','tow_bill.jpg'],D:[1240,1754,'image/png','tow_bill_small.png'],
+  E:[1240,1754,'image/png','tow_e.png',1],F:[200,280,'image/png','tow_f.png',1],H:[3000,4000,'image/jpeg','photo_h.jpg',1,.92,1]};
+function photo(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const c=cv.getContext('2d');
+  for(let i=0;i<900;i++){c.fillStyle='hsl('+(i*37%360)+','+(30+i%50)+'%,'+(25+i%45)+'%)';c.fillRect(Math.random()*w,Math.random()*h,60+Math.random()*500,60+Math.random()*500);}return cv;}
 document.querySelectorAll('button').forEach(b=>b.addEventListener('click',async()=>{
   const k=b.dataset.k,s=spec[k];
   document.getElementById('log').textContent='['+k+'] 만드는 중';
   try{
-    const blob=await toBlob(make(s[0],s[1]),s[2],.9);
+    if(k==='G'){if(!navigator.share){log('share 없음');return}await navigator.share({text:'공유 시험 글자'});log('[G] 공유 완료');return}
+    const blob=await toBlob(s[6]?photo(s[0],s[1]):make(s[0],s[1]),s[2],s[5]||.9);
     const f=new File([blob],s[3],{type:s[2]});
     log('['+k+'] '+s[3]+' · '+Math.round(blob.size/1024)+'KB');
     if(!navigator.canShare){log('canShare 없음');return}
     if(!navigator.canShare({files:[f]})){log('canShare 거부');return}
     const t0=Date.now();
-    await navigator.share({files:[f],title:'공유 시험 '+k});
+    await navigator.share(s[4]?{files:[f]}:{files:[f],title:'공유 시험 '+k});
     log('['+k+'] 공유 완료 '+(Date.now()-t0)+'ms');
   }catch(e){log('['+k+'] '+(e&&e.name)+' '+(e&&e.message))}
 }));
