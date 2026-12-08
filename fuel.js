@@ -19,6 +19,7 @@
   const RADS = [3, 5, 10];
   /* 길찾기 앱 — 목적지(주유소)를 그 앱으로 넘긴다. 앱 주소(tmap:// 등)가 안 열리면(앱이 없으면) 웹 주소로 대신 연다 */
   const NAVS = [
+    ['ask', '매번 선택', (n, la, lo) => ({ app: 'geo:' + la + ',' + lo + '?q=' + la + ',' + lo + '(' + encodeURIComponent(n) + ')', web: 'https://map.kakao.com/link/to/' + encodeURIComponent(n) + ',' + la + ',' + lo })],
     ['kakao', '카카오맵', (n, la, lo) => ({ web: 'https://map.kakao.com/link/to/' + encodeURIComponent(n) + ',' + la + ',' + lo })],
     ['tmap', '티맵', (n, la, lo) => ({ app: 'tmap://route?goalname=' + encodeURIComponent(n) + '&goalx=' + lo + '&goaly=' + la, web: 'https://map.kakao.com/link/to/' + encodeURIComponent(n) + ',' + la + ',' + lo })],
     ['naver', '네이버', (n, la, lo) => ({ app: 'nmap://route/car?dlat=' + la + '&dlng=' + lo + '&dname=' + encodeURIComponent(n) + '&appname=' + encodeURIComponent(location.hostname || 'towcalc'), web: 'https://map.naver.com/p/directions/-/' + lo + ',' + la + ',' + encodeURIComponent(n) + '/-/car' })],
@@ -37,7 +38,7 @@
   let fav = {}; { const a = jget(FK); if (a && !Array.isArray(a)) fav = a; else if (Array.isArray(a)) a.forEach(i => { fav[i] = 1; }); }   // 내 카드 되는 주유소(★) — 이 폰에만 저장
   let favOnly = lsGet(FK + 'On') === '1';
   const favN = () => Object.keys(fav).length;
-  let nav = lsGet(NK); if (!NAVS.some(n => n[0] === nav)) nav = 'kakao';
+  let nav = lsGet(NK); if (!NAVS.some(n => n[0] === nav)) nav = 'ask';
   let rad = Number(lsGet(DK)); if (RADS.indexOf(rad) < 0) rad = 5;
   { const c = jget(CK); if (c) D = { f: c.f || null, r: c.r || null, st: null, at: c.at || 0 }; }
   { const c = jget(SK); if (c && Array.isArray(c.stations)) D.st = c; }
