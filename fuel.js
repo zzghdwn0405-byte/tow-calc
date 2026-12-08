@@ -13,9 +13,16 @@
   if (B.fuel === false) { root.hidden = true; return; }
   const BASE = B.fuelBase || 'https://zzghdwn0405-byte.github.io/driver-30s/data/';
   const $ = s => root.querySelector(s);
-  const CK = 'tc.fuel', SK = 'tc.fuelSt', RK = 'tc.fuelRegion', EK = 'tc.fuelEff', PK = 'tc.fuelPos', TK = 'tc.fuelTab', DK = 'tc.fuelRad', LK = 'tc.fuelL';
+  const CK = 'tc.fuel', SK = 'tc.fuelSt', RK = 'tc.fuelRegion', EK = 'tc.fuelEff', PK = 'tc.fuelPos', TK = 'tc.fuelTab', NK = 'tc.fuelNav', DK = 'tc.fuelRad', LK = 'tc.fuelL';
   const TYPES = [['diesel', '경유', 'd'], ['gasoline', '휘발유', 'g'], ['lpg', 'LPG', 'l']];
   const RADS = [3, 5, 10];
+  /* 길찾기 앱 — 목적지(주유소)를 그 앱으로 넘긴다. 앱 주소(tmap:// 등)가 안 열리면(앱이 없으면) 웹 주소로 대신 연다 */
+  const NAVS = [
+    ['kakao', '카카오맵', (n, la, lo) => ({ web: 'https://map.kakao.com/link/to/' + encodeURIComponent(n) + ',' + la + ',' + lo })],
+    ['tmap', '티맵', (n, la, lo) => ({ app: 'tmap://route?goalname=' + encodeURIComponent(n) + '&goalx=' + lo + '&goaly=' + la, web: 'https://map.kakao.com/link/to/' + encodeURIComponent(n) + ',' + la + ',' + lo })],
+    ['naver', '네이버', (n, la, lo) => ({ app: 'nmap://route/car?dlat=' + la + '&dlng=' + lo + '&dname=' + encodeURIComponent(n) + '&appname=' + encodeURIComponent(location.hostname || 'towcalc'), web: 'https://map.naver.com/p/directions/-/' + lo + ',' + la + ',' + encodeURIComponent(n) + '/-/car' })],
+    ['google', '구글', (n, la, lo) => ({ web: 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + la + ',' + lo })]
+  ];
   const won = n => Math.round(n).toLocaleString('ko-KR');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const num = v => { const n = Number(v); return isFinite(n) && n > 300 && n < 10000 ? n : null; };
@@ -26,6 +33,7 @@
   let D = { f: null, r: null, st: null, at: 0 };           // 받아 둔 자료: 전국 평균 / 시·도 평균 / 주유소별
   let tab = lsGet(TK), region = lsGet(RK), open = false, online = true, loading = true, lastTry = 0;
   if (!TYPES.some(t => t[0] === tab)) tab = 'diesel';
+  let nav = lsGet(NK); if (!NAVS.some(n => n[0] === nav)) nav = 'kakao';
   let rad = Number(lsGet(DK)); if (RADS.indexOf(rad) < 0) rad = 5;
   { const c = jget(CK); if (c) D = { f: c.f || null, r: c.r || null, st: null, at: c.at || 0 }; }
   { const c = jget(SK); if (c && Array.isArray(c.stations)) D.st = c; }
@@ -77,7 +85,14 @@
   }
   const km1 = d => d < 0.95 ? Math.max(0.1, Math.round(d * 10) / 10).toFixed(1) + 'km' : d.toFixed(1) + 'km';
   const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? '방금' : m < 60 ? m + '분 전' : Math.round(m / 60) + '시간 전'; };
-  const navUrl = s => 'https://map.kakao.com/link/to/' + encodeURIComponent(String(s.n || '주유소')) + ',' + Number(s.la) + ',' + Number(s.lo);
+  function go(st) {
+    const f = NAVS.find(n => n[0] === nav) || NAVS[0], la = Number(st.la), lo = Number(st.lo), u = f[2](String(st.n || '주유소'), la, lo);
+    if (!u.app) { window.open(u.web, '_blank', 'noopener'); return; }
+    let t = setTimeout(() => { if (!document.hidden) window.open(u.web, '_blank', 'noopener'); }, 1600);
+    const off = () => { clearTimeout(t); document.removeEventListener('visibilitychange', off); };
+    document.addEventListener('visibilitychange', off);
+    location.href = u.app;
+  }
 
   /* ── 화면 ── */
   function badge(txt, cls) { return '<i class="hfb' + (cls ? ' ' + cls : '') + '">' + esc(txt) + '</i>'; }
@@ -126,8 +141,10 @@
     $('#hFuelLoc').textContent = busy ? '찾는 중…' : (pos ? '내 위치 다시 잡기' : '내 위치로 찾기');
     $('#hFuelLoc').disabled = busy;
     $('#hFuelRad').innerHTML = RADS.map(r => '<button type="button" data-rad="' + r + '" aria-pressed="' + (r === rad) + '">' + r + 'km</button>').join('');
+    $('#hFuelNav').innerHTML = '<span class="hfnl">길찾기 앱</span>' + NAVS.map(v => '<button type="button" data-nav="' + v[0] + '" aria-pressed="' + (v[0] === nav) + '">' + v[1] + '</button>').join('');
     const show = !!(n && n.best);
     $('#hFuelRad').hidden = !pos || !stations().length;
+    $('#hFuelNav').hidden = !show;
     $('#hFuelNB').hidden = !show; $('#hFuelSave').hidden = !show; $('#hFuelNear').querySelector('.hfl').hidden = !show;
     list.innerHTML = '';
     if (!stations().length) { $('#hFuelPos').textContent = '주변 주유소 자료를 아직 못 받았어요. 아래 평균 시세나 오피넷을 이용해 주세요.'; $('#hFuelLoc').hidden = true; return; }
@@ -142,9 +159,9 @@
     if (!$('#hFuelL').value) $('#hFuelL').value = lsGet(LK);
     saveCalc(n);
     list.innerHTML = '<h3 class="hfh">반경 ' + rad + 'km · 싼 순 (' + n.within.length + '곳)</h3>' + n.within.slice(0, 12).map((x, i) =>
-      '<a class="hns' + (i === 0 ? ' top' : '') + '" href="' + esc(navUrl(x.s)) + '" target="_blank" rel="noopener"><span class="hfk">' + (i + 1) + '</span>' +
+      '<button type="button" class="hns' + (i === 0 ? ' top' : '') + '" data-go="' + i + '"><span class="hfk">' + (i + 1) + '</span>' +
       '<span class="hnm"><b>' + esc(x.s.n || '주유소') + '</b><small>' + esc(x.s.b || '') + (x.s.b ? ' · ' : '') + km1(x.d) + '</small></span>' +
-      '<span class="hfp">' + won(x.p) + '</span><span class="hgo">길찾기</span></a>').join('');
+      '<span class="hfp">' + won(x.p) + '</span><span class="hgo">길찾기</span></button>').join('');
   }
   function saveCalc(n) {
     n = n || near();
@@ -260,6 +277,10 @@
     if (t) { tab = t.dataset.ft; lsSet(TK, tab); paint(); return; }
     const d = e.target.closest('[data-rad]');
     if (d) { rad = +d.dataset.rad; lsSet(DK, String(rad)); paint(); return; }
+    const v = e.target.closest('[data-nav]');
+    if (v) { nav = v.dataset.nav; lsSet(NK, nav); nearBody(); return; }
+    const g = e.target.closest('[data-go]');
+    if (g) { const n = near(), x = n && n.within[+g.dataset.go]; if (x) go(x.s); return; }
     const r = e.target.closest('[data-fr]');
     if (r) { region = region === r.dataset.fr ? '' : r.dataset.fr; lsSet(RK, region); paint(); }
   });
@@ -282,5 +303,5 @@
   try {
     if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then(s => { if (s.state === 'granted') { perm = true; locate(); } }, () => {});
   } catch (e) {}
-  window.TowFuel = { reload: load, price, locate, near: () => { const n = near(); return n && { n: n.within.length, best: n.best && { name: n.best.s.n, p: n.best.p, d: n.best.d } }; }, state: () => ({ tab, region, rad, open, online, pos: !!pos }) };
+  window.TowFuel = { reload: load, price, locate, near: () => { const n = near(); return n && { n: n.within.length, best: n.best && { name: n.best.s.n, p: n.best.p, d: n.best.d } }; }, state: () => ({ tab, region, rad, nav, open, online, pos: !!pos }) };
 })();
