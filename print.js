@@ -493,21 +493,29 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
+  let whyNot = '';   // 공유가 안 돼 저장으로 넘어간 까닭(화면에 짧게 알려 준다)
+  const mime = (b, n) => b.type || (/\.jpe?g$/i.test(n) ? 'image/jpeg' : /\.png$/i.test(n) ? 'image/png' : /\.pdf$/i.test(n) ? 'application/pdf' : '');
   async function deliver(blob, name, title) {
-    const file = new File([blob], name, { type: blob.type });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    const file = new File([blob], name, { type: mime(blob, name) });
+    whyNot = '';
+    if (!navigator.canShare) whyNot = '이 기기는 공유 기능이 없음';
+    else if (!navigator.canShare({ files: [file] })) whyNot = '공유 거부(canShare)';
+    else {
       try { await navigator.share({ files: [file], title: title || '견인 요금 표준계산서' }); return 'shared'; }
-      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; whyNot = '공유 실패(' + ((e && e.name) || '오류') + ')'; }
     }
     download(blob, name); return 'saved';
   }
 
   /* 계산서와 현장 사진을 각각 별개의 파일로 한 번에 공유한다(합치지 않는다). items: [{blob,name}] — 계산서가 맨 앞 */
   async function deliverMany(items, title) {
-    const files = items.map(x => new File([x.blob], x.name, { type: x.blob.type }));
-    if (navigator.canShare && navigator.canShare({ files })) {
+    const files = items.map(x => new File([x.blob], x.name, { type: mime(x.blob, x.name) }));
+    whyNot = '';
+    if (!navigator.canShare) whyNot = '이 기기는 공유 기능이 없음';
+    else if (!navigator.canShare({ files })) whyNot = '공유 거부(canShare)';
+    else {
       try { await navigator.share({ files, title: title || '견인 요금 표준계산서' }); return 'shared'; }
-      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+      catch (e) { if (e && e.name === 'AbortError') return 'cancel'; whyNot = '공유 실패(' + ((e && e.name) || '오류') + ')'; }
     }
     for (let i = 0; i < items.length; i++) { download(items[i].blob, items[i].name); await new Promise(r => setTimeout(r, 400)); }
     return 'saved';
@@ -517,6 +525,15 @@
   let cv, panel, rt = 0, ready = null, view = 'bill', phui = null;
   const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
   function warnSync() { const w = $('#docWarn', panel); if (w) w.hidden = !A.result().manual; }   // 금액을 직접 고쳤으면 안내를 눈에 띄게 보여 준다(양식 이미지에는 넣지 않는다)
+  let gen = 0, pre = null, warmT = 0;   // 계산서 PNG 를 미리 만들어 두면 「보내기」를 누르자마자 공유창을 열 수 있다(오래 걸리면 공유가 거절된다)
+  function warm() {
+    clearTimeout(warmT);
+    warmT = setTimeout(async () => {
+      if (!panel || panel.hidden || cvState !== 'bill') return;
+      const g = gen;
+      try { const b = await toBlob(cv, 'image/png'); if (g === gen && cvState === 'bill') pre = { g, b }; } catch (e) {}
+    }, 500);
+  }
   let cvState = '';   // cv 에 지금 최신 계산서가 그려져 있으면 'bill' — PDF·인쇄 때 같은 그림을 또 그리지 않으려고
   function sumSync() {
     const el = panel && $('#docSum', panel); if (!el) return;
@@ -529,11 +546,11 @@
     } catch (e) { el.innerHTML = ''; }
   }
   function paint() {
-    sumSync(); warnSync(); cvState = '';
-    fonts().then(() => { if (view === 'basis') { drawBasis(cv); cvState = 'basis'; } else { draw(cv); cvState = 'bill'; } });
+    sumSync(); warnSync(); cvState = ''; gen++; pre = null;
+    fonts().then(() => { if (view === 'basis') { drawBasis(cv); cvState = 'basis'; } else { draw(cv); cvState = 'bill'; warm(); } });
   }
-  const repaint = () => { cvState = ''; clearTimeout(rt); rt = setTimeout(paint, 120); };
-  async function ensureBill() { await fonts(); if (cvState !== 'bill') { draw(cv); cvState = 'bill'; } }
+  const repaint = () => { cvState = ''; gen++; pre = null; clearTimeout(rt); rt = setTimeout(paint, 120); };
+  async function ensureBill() { await fonts(); if (cvState !== 'bill') { draw(cv); cvState = 'bill'; gen++; pre = null; } }
   async function busy(btn, label, fn) {   // 누르자마자 「만드는 중」을 보여 주고, 끝날 때까지 다시 눌리지 않게 한다
     if (!btn || btn.disabled) return;
     const old = btn.textContent; btn.disabled = true; btn.textContent = label;
@@ -600,7 +617,7 @@
     panel.addEventListener('click', e => {
       const pb = e.target.closest('[data-paper]');
       if (pb) { try { localStorage.setItem('tc.docPaper', pb.dataset.paper); } catch (er) {} syncPaper(); return; }
-      const vb = e.target.closest('[data-view]');
+      const vb = e.target.closest('#docTabs [data-view]');
       if (vb) { view = vb.dataset.view; syncView(); paint(); }
     });
     syncPaper();
@@ -652,15 +669,15 @@
     if (history.state && history.state.doc) history.back(); else hide();
   }
   async function run(kind) {
+    const ph = kind === 'png' && phui ? await phui.selected().catch(() => []) : [];   // 붙인 사진은 합치지 않고 계산서 뒤에 한 장씩 따로 보낸다
     await ensureBill();
     const name = fileBase();
     try {
       if (kind === 'png') {
-        const bill = await toBlob(cv, 'image/png');
-        const ph = phui ? await phui.selected() : [];   // 붙인 사진은 합치지 않고 계산서 뒤에 한 장씩 따로 보낸다
+        const bill = pre && pre.g === gen && cvState === 'bill' ? pre.b : await toBlob(cv, 'image/png');
         const r = ph.length ? await deliverMany([{ blob: bill, name: name + '.png' }].concat(ph.map((p, i) => ({ blob: p.blob, name: TowBox.phName({ ts: Date.now(), carNo: P.carNo }, i) }))))
           : await deliver(bill, name + '.png');
-        if (r === 'saved') A.toast(ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다');
+        if (r === 'saved') A.toast((ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다') + (whyNot ? ' — ' + whyNot : ''));
         if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
       } else {
         let src = cv;
