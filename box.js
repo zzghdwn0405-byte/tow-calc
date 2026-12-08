@@ -354,7 +354,7 @@
           <div id="mgWhat" hidden><p class="dnote">보낼 것을 확인하세요. 체크한 것이 공유창으로 한 번에 넘어가요.</p>
             <div class="bxlist"><button type="button" class="bxit mgbill" id="mgBill" aria-pressed="true"><span class="bxmain"><b>견인비 계산서 (스캔본)</b><small id="mgBillS"></small></span><span class="mgck" aria-hidden="true">✓</span></button></div>
             <div id="mgPho"></div></div></div>
-        <div class="dform" id="mgEditV" hidden><button type="button" class="btn ghost bxbtn" id="mgPick" hidden>연락처에서 가져오기 <small>폰 주소록에서 이름·번호를 골라 채워요</small></button><p class="dwarn" id="mgErr" role="alert" hidden></p>
+        <div class="dform" id="mgEditV" hidden><button type="button" class="btn ghost bxbtn" id="mgPick" hidden>연락처에서 가져오기 <small>여러 명을 골라 한꺼번에 저장할 수 있어요. 위 보험사명이 모두에게 붙어요</small></button><p class="dwarn" id="mgErr" role="alert" hidden></p>
           ${MGF.map(f => `<label class="fld" for="mgF_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="mgF_${f[0]}" data-k="${f[0]}" type="${f[2]}" placeholder="${f[3]}" autocomplete="off"></span></label>`).join('')}
           <label class="fld" for="mgF_memo"><span class="fl">메모</span><span class="fi"><textarea id="mgF_memo" data-k="memo" rows="3" placeholder="예) 평일 오전 연락"></textarea></span></label>
           <button type="button" class="dclear" id="mgDel">이 담당자 지우기</button></div>
@@ -420,17 +420,34 @@
   }
   const isMobNo = t => /^(\+?82)?0?1[016789]\d{7,8}$/.test(telOf(t).replace(/^\+82/, '0'));
   const fmtNo = t => { const d = telOf(t).replace(/^\+82/, '0'); return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : String(t).trim(); };
-  async function pickContact() {   // 폰 주소록에서 한 명을 골라 이름·번호 칸을 채운다 (보험사명·메모는 그대로)
+  /* 폰 주소록에서 고른다. 한 명이면 이름·번호 칸을 채우고(보험사명·메모는 그대로),
+     여러 명이면 위 「보험사명」 칸의 값을 모두에게 붙여 한꺼번에 저장한다. 같은 이름·번호는 건너뛴다. */
+  async function pickContact() {
     const er = $('#mgErr', mg); er.hidden = true;
     try {
-      const r = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+      const r = await navigator.contacts.select(['name', 'tel'], { multiple: true });
       if (!r || !r.length) return;
-      const c = r[0], tels = (c.tel || []).map(x => String(x).trim()).filter(Boolean);
-      const nm = (c.name && c.name[0]) || '', mob = tels.find(isMobNo), other = tels.find(x => x !== mob);
-      const set = (k, v) => { if (v) $('#mgF_' + k, mg).value = v; };
-      set('name', nm); set('mobile', mob ? fmtNo(mob) : ''); set('tel', other ? fmtNo(other) : '');
-      if (!mob && !other) { er.textContent = '그 연락처에는 번호가 없어요.'; er.hidden = false; }
-      else A.toast('연락처를 가져왔습니다. 보험사명을 확인해 주세요');
+      const parse = c => {
+        const tels = (c.tel || []).map(x => String(x).trim()).filter(Boolean), mob = tels.find(isMobNo), other = tels.find(x => x !== mob);
+        return { name: (c.name && c.name[0]) || '', mobile: mob ? fmtNo(mob) : '', tel: other ? fmtNo(other) : '' };
+      };
+      if (r.length === 1) {
+        const v = parse(r[0]), set = (k, x) => { if (x) $('#mgF_' + k, mg).value = x; };
+        set('name', v.name); set('mobile', v.mobile); set('tel', v.tel);
+        if (!v.mobile && !v.tel) { er.textContent = '그 연락처에는 번호가 없어요.'; er.hidden = false; }
+        else A.toast('연락처를 가져왔습니다. 보험사명을 확인해 주세요');
+        return;
+      }
+      const ins = $('#mgF_insurer', mg).value.trim(), list = mgGet(); let add = 0, skip = 0;
+      r.map(parse).forEach(v => {
+        if (!v.name || (!v.mobile && !v.tel)) { skip++; return; }
+        if (list.some(x => x.name === v.name && (x.mobile || '') === v.mobile && (x.tel || '') === v.tel)) { skip++; return; }
+        list.push({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + add, insurer: ins, name: v.name, mobile: v.mobile, tel: v.tel }); add++;
+      });
+      if (!add) { er.textContent = '새로 저장할 연락처가 없어요(번호가 없거나 이미 저장돼 있어요).'; er.hidden = false; return; }
+      if (!mgSet(list)) { er.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; er.hidden = false; return; }
+      A.toast(add + '명을 저장했습니다' + (skip ? ' (' + skip + '명은 건너뜀)' : ''));
+      history.back();
     } catch (e) { if (!e || e.name !== 'AbortError') { er.textContent = '연락처를 열지 못했어요. 직접 적어 주세요.'; er.hidden = false; } }
   }
   const mgCur = () => mgGet().find(x => x.id === mgSel);
