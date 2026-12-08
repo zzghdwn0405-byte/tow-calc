@@ -393,7 +393,7 @@
     const a = mgGet(), pick = mgMode === 'pick', ins = cur && cur.insurer ? String(cur.insurer).replace(/\s/g, '') : '';
     if (pick && ins) a.sort((x, y) => (String(y.insurer || '').replace(/\s/g, '') === ins) - (String(x.insurer || '').replace(/\s/g, '') === ins));
     $('#mgT', mg).textContent = pick ? '담당자 선택' : '보험담당자';
-    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르고, 보낼 것을 확인한 뒤 「보내기」를 누르세요. 공유창에서 카카오톡이나 문자 앱을 고르면 돼요. 담당자 번호는 자동으로 복사돼요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 문자로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
+    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르고, 보낼 것을 확인한 뒤 「보내기」를 누르세요. 공유창에서 카카오톡이나 문자 앱을 고르면 돼요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 문자로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
     $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}" aria-pressed="${pick && m.id === mgSel}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span>${pick && m.id === mgSel ? '<span class="mgck" aria-hidden="true">✓</span>' : ''}</button>`).join('')
       : '<p class="rempty">아직 저장한 담당자가 없어요. 위의 「담당자 추가」로 만들어 주세요.</p>';
     $('#mgWhat', mg).hidden = !pick;
@@ -445,7 +445,6 @@
     const withBill = $('#mgBill', mg).getAttribute('aria-pressed') === 'true';
     const ph = await mgPh.selected().catch(() => []);
     if (!withBill && !ph.length) { A.toast('보낼 것을 하나 이상 체크해 주세요'); return; }
-    try { if (m.mobile && navigator.clipboard) { await navigator.clipboard.writeText(m.mobile); A.toast('번호를 복사해 뒀어요. 받는 사람을 고를 때 붙여넣으세요'); } } catch (e) {}   // 공유창에서 받는 사람을 고를 때 붙여넣을 수 있게
     try {
       const items = (withBill ? [{ blob: cur.blob, name: nameOf(cur) + '.png' }] : []).concat(ph.map((p, i) => ({ blob: p.blob, name: phName(cur, i) })));
       const r = items.length > 1 ? await U.deliverMany(items, KIND[cur.type]) : await U.deliver(items[0].blob, items[0].name, KIND[cur.type]);
