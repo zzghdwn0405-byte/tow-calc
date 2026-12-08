@@ -88,6 +88,7 @@
     const sm = $('#bxSum'); sm.hidden = !bills.length;
     sm.innerHTML = bills.length ? `계산서 <b>${bills.length}건</b> · 합계 <b>${num(sum)}원</b><br>미입금 <b>${num(un)}원</b> · 입금완료 <b>${num(sum - un)}원</b>` : '';
     $('#bxCsv').hidden = !f.length;
+    $('#bxTax').hidden = !recs.some(m => m.type === 'bill');
   }
   async function refresh() { recs = await list(); paintList(); document.dispatchEvent(new CustomEvent('tc:box')); }
 
@@ -104,6 +105,7 @@
         <p class="bxsum" id="bxSum" hidden></p>
         <div class="bxlist" id="bxList"></div>
         <button type="button" class="btn ghost bxbtn" id="bxCsv" hidden>엑셀로 저장 <small>지금 보이는 목록을 CSV 파일로</small></button>
+        <button type="button" class="btn ghost bxbtn" id="bxTax" hidden>세무 자료로 저장 <small>기간·입금 골라 엑셀 / 홈택스 양식으로</small></button>
         <p class="dnote">서류는 이 폰에만 저장돼요. 서명과 연락처가 들어 있으니 필요 없어진 서류는 지워 주세요. 휴대폰 데이터를 지우거나 앱을 삭제하면 같이 사라져요.</p>
         <button type="button" class="dclear" id="bxAll" hidden>서류함 전체 지우기</button>
       </div></div>`;
@@ -131,6 +133,7 @@
     $('#bxFrom', panel).addEventListener('input', e => { dFrom = e.target.value; paintList(); });
     $('#bxTo', panel).addEventListener('input', e => { dTo = e.target.value; paintList(); });
     $('#bxCsv', panel).addEventListener('click', exportCsv);
+    $('#bxTax', panel).addEventListener('click', () => { if (window.TowTax) TowTax.open(recs); else A.toast('세무 자료 기능을 불러오지 못했어요. 앱을 다시 열어 주세요'); });
     $('#bxList', panel).addEventListener('click', e => { const b = e.target.closest('.bxit'); if (b) openView(b.dataset.id); });
     arm($('#bxAll', panel), '서류함 전체 지우기', async () => { await clearAll(); await refresh(); A.toast('서류함을 비웠습니다'); });
 

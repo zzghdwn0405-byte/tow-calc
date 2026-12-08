@@ -1,0 +1,330 @@
+/* 세무 자료로 저장 — 서류함의 계산서를 기간·입금 상태로 골라 엑셀(.xlsx)로 내보낸다.
+   · 세무사 사무실 / 파일 저장: 일자·상대방·공급가액·부가세·합계를 한 장에 모은 표
+   · 홈택스 일괄발급: 홈택스 「전자세금계산서 일괄발급」 양식(59칸, 시트 이름 「엑셀업로드양식」)에 맞춘 파일
+   서버로는 아무것도 보내지 않는다. 파일은 이 폰에서 만들고, 보내는 건 폰의 공유 화면을 쓴다.
+   금액은 합계(부가세 포함)에서 공급가액 = 합계 ÷ 1.1 (반올림), 세액 = 합계 − 공급가액 으로 나눈다. */
+(function () {
+  'use strict';
+
+  /* ── 순수 계산(화면 없이도 시험할 수 있게 먼저 만든다) ── */
+  const digits = s => String(s == null ? '' : s).replace(/\D/g, '');
+  const split = total => { const t = Math.round(Number(total) || 0), sup = Math.round(t / 1.1); return { supply: sup, tax: t - sup, total: t }; };
+  function bizValid(s) {
+    const d = digits(s); if (d.length !== 10) return false;
+    const w = [1, 3, 7, 1, 3, 7, 1, 3, 5], n = d.split('').map(Number);
+    let sum = 0; for (let i = 0; i < 9; i++) sum += n[i] * w[i];
+    sum += Math.floor(n[8] * 5 / 10);
+    return (10 - sum % 10) % 10 === n[9];
+  }
+  const fmtBiz = s => { const d = digits(s).slice(0, 10); return d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
+  const nameKey = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  const p2 = n => String(n).padStart(2, '0');
+  const ymd = ts => { const d = new Date(ts); return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()); };
+
+  /* xlsx 파일 만들기: ZIP(저장 방식) + SpreadsheetML. 라이브러리 없이 폰에서 바로 만든다. */
+  const crcT = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = s => new TextEncoder().encode(s);
+  const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  function zipBytes(files) {
+    const parts = [], cen = []; let off = 0;
+    files.forEach(f => {
+      const nm = enc(f.name), crc = crc32(f.data), sz = f.data.length;
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(12, 0x21, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, nm.length, true);
+      parts.push(new Uint8Array(lh.buffer), nm, f.data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(14, 0x21, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+      cen.push(new Uint8Array(ch.buffer), nm);
+      off += 30 + nm.length + sz;
+    });
+    const cl = cen.reduce((s, a) => s + a.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cl, true); e.setUint32(16, off, true);
+    return parts.concat(cen, [new Uint8Array(e.buffer)]);
+  }
+  const colName = i => { let s = ''; for (i++; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+  const xe = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  /* rows: 칸 값의 배열들. 문자열 / 숫자 / null. opt.text = 모든 칸을 서식 「텍스트(@)」로(홈택스 양식), opt.head = 첫 줄을 굵게, opt.widths = 열 너비 */
+  function xlsx(sheetName, rows, opt) {
+    opt = opt || {};
+    const sst = [], idx = {};
+    const si = s => { if (idx[s] == null) { idx[s] = sst.length; sst.push(s); } return idx[s]; };
+    const sd = rows.map((r, ri) => {
+      const cs = r.map((v, ci) => {
+        const ref = colName(ci) + (ri + 1);
+        if (opt.text) {
+          const t = v == null ? '' : String(v);
+          return t === '' ? '<c r="' + ref + '" s="1"/>' : '<c r="' + ref + '" s="1" t="s"><v>' + si(t) + '</v></c>';
+        }
+        if (v == null || v === '') return '';
+        if (typeof v === 'number') return '<c r="' + ref + '" s="3"><v>' + v + '</v></c>';
+        return '<c r="' + ref + '"' + (opt.head && ri === 0 ? ' s="2"' : '') + ' t="s"><v>' + si(String(v)) + '</v></c>';
+      }).join('');
+      return '<row r="' + (ri + 1) + '">' + cs + '</row>';
+    }).join('');
+    const cols = opt.widths ? '<cols>' + opt.widths.map((w, i) => '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>').join('') + '</cols>' : '';
+    const hdr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const files = [
+      ['[Content_Types].xml', hdr + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>'],
+      ['_rels/.rels', hdr + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', hdr + '<workbook xmlns="' + NS + '" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="' + xe(sheetName) + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', hdr + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>'],
+      ['xl/styles.xml', hdr + '<styleSheet xmlns="' + NS + '"><fonts count="2"><font><sz val="11"/><name val="Malgun Gothic"/></font><font><b/><sz val="11"/><name val="Malgun Gothic"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+      ['xl/worksheets/sheet1.xml', hdr + '<worksheet xmlns="' + NS + '">' + cols + '<sheetData>' + sd + '</sheetData></worksheet>'],
+      ['xl/sharedStrings.xml', hdr + '<sst xmlns="' + NS + '" count="' + sst.length + '" uniqueCount="' + sst.length + '">' + sst.map(s => '<si><t xml:space="preserve">' + xe(s) + '</t></si>').join('') + '</sst>']
+    ].map(f => ({ name: f[0], data: enc(f[1]) }));
+    return zipBytes(files);
+  }
+
+  /* 홈택스 일괄발급 양식 — 59칸(A~BG). 6행이 제목줄, 7행부터 자료(한 번에 100건까지). */
+  const HT_MAX = 100;
+  const HT_HEAD = (() => {
+    const h = ['전자세금계산서 종류(01:일반, 02:영세율)', '작성일자', '공급자 등록번호', '공급자 종사업장번호', '공급자 상호', '공급자 성명', '공급자 사업장주소', '공급자 업태', '공급자 종목', '공급자 이메일',
+      '공급받는자 등록번호', '공급받는자 종사업장번호', '공급받는자 상호', '공급받는자 성명', '공급받는자 사업장주소', '공급받는자 업태', '공급받는자 종목', '공급받는자 이메일1', '공급받는자 이메일2',
+      '공급가액 합계', '세액 합계', '비고'];
+    for (let i = 1; i <= 4; i++) h.push('일자' + i, '품목' + i, '규격' + i, '수량' + i, '단가' + i, '공급가액' + i, '세액' + i, '품목비고' + i);
+    h.push('현금', '수표', '어음', '외상미수금', '영수(01)/청구(02)');
+    return h;
+  })();
+  const HT_NOTE = ['전자세금계산서 일괄발급 양식 — 견인비 계산기에서 만든 파일이에요.', '6행은 제목줄이고 7행부터 자료예요. 한 번에 100건까지 올릴 수 있어요.', '모든 칸은 텍스트(문자) 형식이에요. 칸을 숫자 형식으로 바꾸지 마세요.', '올리기 전에 홈택스에서 양식 안내와 칸 순서가 같은지 확인해 주세요.', ''];
+  const sheetPad = r => { const a = r.slice(); while (a.length < 59) a.push(''); return a; };
+  const ITEM = '구난·견인 용역';
+
+  /* 한 건 → 홈택스 한 줄. sup = 공급자(우리 회사), cp = 상대방 정보 */
+  function hometaxRow(b, sup, cp) {
+    const s = split(b.total), paid = !!b.paid;
+    const r = new Array(59).fill('');
+    r[0] = '01'; r[1] = ymd(b.ts);
+    r[2] = digits(sup.sReg); r[4] = sup.sName || ''; r[5] = sup.sRep || ''; r[6] = sup.sAddr || ''; r[7] = sup.sBiz || ''; r[8] = sup.sItem || ''; r[9] = sup.sEmail || '';
+    r[10] = digits(cp.reg); r[12] = nameKey(b.insurer); r[13] = cp.rep || ''; r[14] = cp.addr || ''; r[15] = cp.biz || ''; r[16] = cp.item || ''; r[17] = cp.email || '';
+    r[19] = String(s.supply); r[20] = String(s.tax);
+    r[21] = [b.carNo, b.carName].filter(Boolean).join(' ').slice(0, 150);
+    r[22] = p2(new Date(b.ts).getDate()); r[23] = ITEM; r[25] = '1'; r[26] = String(s.supply); r[27] = String(s.supply); r[28] = String(s.tax); r[29] = String(b.carNo || '').slice(0, 100);
+    r[54] = paid ? String(s.total) : ''; r[57] = paid ? '' : String(s.total); r[58] = paid ? '01' : '02';
+    return r;
+  }
+  /* 건별로 홈택스에 올릴 수 있는지 가리고, 가능한 것만 줄로 만든다 */
+  function hometaxRows(bills, sup, cpMap) {
+    const rows = [], used = [], skipped = [];
+    bills.forEach(b => {
+      const k = nameKey(b.insurer), cp = cpMap[k];
+      if (!k) { skipped.push({ b, why: '청구기관 이름 없음' }); return; }
+      if (!cp || !bizValid(cp.reg)) { skipped.push({ b, why: '사업자번호 확인 필요' }); return; }
+      if (!String(cp.rep || '').trim()) { skipped.push({ b, why: '대표자 이름 없음' }); return; }
+      rows.push(hometaxRow(b, sup, cp)); used.push(b);
+    });
+    return { rows, used, skipped };
+  }
+  function hometaxSheet(rows) { return HT_NOTE.map(t => sheetPad([t])).concat([sheetPad(HT_HEAD)], rows); }
+
+  /* 세무사·파일 저장용 표 */
+  const GEN_HEAD = ['작성일', '상대방(청구기관)', '사업자번호', '대표자', '차량번호', '차명', '공급가액', '부가세', '합계', '입금', '입금일'];
+  function genericRows(bills, cpMap) {
+    let a = 0, t = 0, g = 0;
+    const rows = bills.map(b => {
+      const s = split(b.total), cp = cpMap[nameKey(b.insurer)] || {};
+      a += s.supply; t += s.tax; g += s.total;
+      const d = new Date(b.ts), pd = b.paidAt ? new Date(b.paidAt) : null;
+      return [d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), nameKey(b.insurer), cp.reg ? fmtBiz(cp.reg) : '', cp.rep || '', b.carNo || '', b.carName || '', s.supply, s.tax, s.total,
+        b.paid ? '입금완료' : '미입금', pd ? pd.getFullYear() + '-' + p2(pd.getMonth() + 1) + '-' + p2(pd.getDate()) : ''];
+    });
+    return [GEN_HEAD].concat(rows, [['합계', bills.length + '건', '', '', '', '', a, t, g, '', '']]);
+  }
+
+  window.TowTaxCore = { split, bizValid, fmtBiz, digits, nameKey, crc32, xlsx, HT_HEAD, HT_NOTE, HT_MAX, hometaxRow, hometaxRows, hometaxSheet, genericRows, GEN_HEAD };
+
+  /* ───────────── 화면 ───────────── */
+  const A = window.TowApp, D = window.TowDoc;
+  if (!A || !D || !D.util || typeof document === 'undefined') return;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const num = n => Number(n).toLocaleString('ko-KR');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+  /* 폰에 저장되는 것: 과세유형, 마지막으로 고른 보낼 곳, 상대방(청구기관)별 사업자 정보, 세무사 연락처 */
+  const KEY = 'tc.tax';
+  let st = {};
+  try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && typeof o === 'object') st = o; } catch (e) {}
+  st.cp = st.cp && typeof st.cp === 'object' ? st.cp : {};
+  st.acct = st.acct && typeof st.acct === 'object' ? st.acct : {};
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  const getType = () => (st.type === 'simple' ? 'simple' : 'general');
+  const setType = v => { st.type = v === 'simple' ? 'simple' : 'general'; persist(); };
+
+  let panel = null, recs = [], per = 'this', paidOnly = true, dest = st.dest || 'tax', cFrom = '', cTo = '';
+  if (['tax', 'hometax', 'file'].indexOf(dest) < 0) dest = 'tax';
+
+  function range() {
+    const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+    if (per === 'last') return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime() - 1];
+    if (per === 'custom') return [cFrom ? new Date(cFrom + 'T00:00:00').getTime() : 0, cTo ? new Date(cTo + 'T23:59:59').getTime() : Infinity];
+    return [new Date(y, m, 1).getTime(), new Date(y, m + 1, 1).getTime() - 1];
+  }
+  const rangeText = () => { const [a, b] = range(); const f = t => ymd(t); return per === 'custom' ? (a ? f(a) : '처음') + '-' + (isFinite(b) ? f(b) : '끝') : f(a).slice(0, 6); };
+  const sel = () => { const [a, b] = range(); return recs.filter(m => m.type === 'bill' && m.ts >= a && m.ts <= b && (!paidOnly || m.paid)).sort((x, y) => x.ts - y.ts); };
+  const supplier = () => D.P;
+  const cpOf = k => st.cp[k] || {};
+
+  function build() {
+    panel = document.createElement('section');
+    panel.id = 'tx'; panel.className = 'docpanel'; panel.hidden = true;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', '세무 자료로 저장');
+    panel.innerHTML = `
+      <header class="dtop"><button type="button" class="tbtn sq" id="txClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>세무 자료로 저장</h2></header>
+      <div class="dbody"><div class="dform">
+        <p class="dnote">서류함의 표준계산서를 기간별로 모아 엑셀 파일로 만들어요. 홈택스나 세무서로 자동으로 보내지는 건 아니고, 만든 파일을 직접 올리거나 세무사 사무실에 보내는 방식이에요.</p>
+        <div class="fld"><span class="fl">기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="custom" aria-pressed="false">직접 고르기</button></div></div>
+        <div class="dg open" id="txCustom" hidden><div class="dfs"><label class="fld" for="txFrom"><span class="fl">시작일</span><span class="fi"><input id="txFrom" type="date"></span></label><label class="fld" for="txTo"><span class="fl">끝일</span><span class="fi"><input id="txTo" type="date"></span></label></div></div>
+        <div class="fld"><span class="fl">거르기</span><div class="pick"><button type="button" id="txPaid" aria-pressed="true">입금완료만</button></div></div>
+        <div class="fld"><span class="fl">보낼 곳</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="tax" aria-pressed="false">세무사 사무실</button><button type="button" data-d="hometax" aria-pressed="false">홈택스 일괄발급</button><button type="button" data-d="file" aria-pressed="false">파일로 저장</button></div></div>
+        <p class="bxsum" id="txSum"></p>
+        <div class="dg open" id="txAcct" hidden><div class="dfs">
+          <label class="fld" for="tx_an"><span class="fl">세무사 사무실 이름</span><span class="fi"><input id="tx_an" data-a="n" type="text" autocomplete="off"></span></label>
+          <label class="fld" for="tx_ae"><span class="fl">이메일</span><span class="fi"><input id="tx_ae" data-a="e" type="email" autocomplete="off" autocapitalize="off"></span></label>
+          <label class="fld" for="tx_at"><span class="fl">전화</span><span class="fi"><input id="tx_at" data-a="t" type="tel" inputmode="tel" autocomplete="off"></span></label>
+          <p class="hint">적어 두면 이 폰에 저장돼요. 다음에는 그대로 나와요.</p>
+        </div></div>
+        <div id="txCp"></div>
+        <div class="dnote" id="txWarn"></div>
+        <button type="button" class="btn bxbtn" id="txGo">엑셀 파일 만들기</button>
+        <div class="pick" id="txCon" hidden><button type="button" data-c="mail">메일 쓰기</button><button type="button" data-c="sms">문자 쓰기</button><button type="button" data-c="tel">전화 걸기</button></div>
+        <p class="dnote">상대방 사업자번호는 한 번 적으면 청구기관 이름별로 이 폰에 저장돼요. 이 앱은 세무·회계 전문 서비스가 아니에요. 신고·발급 전에 세무사나 홈택스 안내로 꼭 확인해 주세요.</p>
+      </div></div>`;
+    document.body.appendChild(panel);
+    $('#txClose', panel).addEventListener('click', close);
+    $('#txPer', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; per = b.dataset.p; paint(); });
+    $('#txFrom', panel).addEventListener('input', e => { cFrom = e.target.value; paint(); });
+    $('#txTo', panel).addEventListener('input', e => { cTo = e.target.value; paint(); });
+    $('#txPaid', panel).addEventListener('click', () => { paidOnly = !paidOnly; paint(); });
+    $('#txDest', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dest = b.dataset.d; st.dest = dest; persist(); paint(); });
+    $('#txAcct', panel).addEventListener('input', e => { const k = e.target.dataset.a; if (!k) return; st.acct[k] = e.target.value.trim(); persist(); conPaint(); });
+    $('#txCp', panel).addEventListener('input', onCp);
+    $('#txGo', panel).addEventListener('click', go);
+    $('#txCon', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (b) contact(b.dataset.c); });
+    window.addEventListener('popstate', () => { if (panel && !panel.hidden && !(history.state && history.state.tx)) hide(); });
+    panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+
+  /* 상대방 칸 — 입력하면 바로 저장하고, 목록을 다시 그리지 않아 입력이 끊기지 않는다 */
+  function onCp(e) {
+    const el = e.target, k = el.dataset.k, f = el.dataset.f; if (!k || !f) return;
+    let v = el.value;
+    if (f === 'reg') { v = fmtBiz(v); if (el.value !== v) el.value = v; }
+    const o = st.cp[k] || (st.cp[k] = {});
+    o[f] = f === 'reg' ? v : v.trim();
+    persist();
+    const hint = $('.txok', el.closest('.txcp'));
+    if (hint && f === 'reg') { const d = digits(v); hint.textContent = d.length === 10 ? (bizValid(v) ? '확인됨' : '번호를 다시 확인해 주세요') : ''; hint.classList.toggle('bad', d.length === 10 && !bizValid(v)); }
+    info();
+  }
+  const cpHtml = keys => keys.map(k => {
+    const o = cpOf(k), d = digits(o.reg), ok = d.length === 10 ? (bizValid(o.reg) ? '확인됨' : '번호를 다시 확인해 주세요') : '';
+    const fl = (f, label, ph, extra) => `<label class="fld" for="tx_${esc(k)}_${f}"><span class="fl">${label}</span><span class="fi"><input id="tx_${esc(k)}_${f}" data-k="${esc(k)}" data-f="${f}" type="${f === 'email' ? 'email' : 'text'}" value="${esc(o[f] || '')}" placeholder="${ph}" autocomplete="off"${extra || ''}></span></label>`;
+    return `<div class="dg open txcp"><div class="dfs"><h3 class="suh">${esc(k)}</h3>
+      ${fl('reg', '사업자번호', '000-00-00000', ' inputmode="numeric" maxlength="12"')}<p class="hint txok${ok === '확인됨' || !ok ? '' : ' bad'}">${ok}</p>
+      ${fl('rep', '대표자 이름', '홈택스 양식에 필요해요')}
+      <details class="txmore"><summary>주소·업태·종목·이메일 (선택)</summary>${fl('addr', '사업장 주소', '')}${fl('biz', '업태', '')}${fl('item', '종목', '')}${fl('email', '이메일', '')}</details></div></div>`;
+  }).join('');
+
+  function info() {
+    const bills = sel(), sum = { supply: 0, tax: 0, total: 0 };
+    bills.forEach(b => { const s = split(b.total); sum.supply += s.supply; sum.tax += s.tax; sum.total += s.total; });
+    $('#txSum', panel).innerHTML = bills.length ? `계산서 <b>${bills.length}건</b> · 합계 <b>${num(sum.total)}원</b><br>공급가액 <b>${num(sum.supply)}원</b> + 부가세 <b>${num(sum.tax)}원</b>` : '이 기간에 보낼 계산서가 없어요.';
+    const warn = [], sup = supplier(), ht = dest === 'hometax';
+    let can = bills.length > 0, label = '엑셀 파일 만들기', files = 1;
+    if (ht) {
+      const miss = [];
+      if (!bizValid(sup.sReg)) miss.push('사업자번호'); if (!String(sup.sName || '').trim()) miss.push('상호'); if (!String(sup.sRep || '').trim()) miss.push('대표자');
+      if (miss.length) { warn.push('「회사 정보」에서 우리 회사 ' + miss.join('·') + '를 먼저 적어 주세요.'); can = false; }
+      if (!String(sup.sEmail || '').trim()) warn.push('공급자 이메일이 비어 있어요. 홈택스에서 꼭 필요하지는 않지만 적어 두면 좋아요.');
+      if (getType() === 'simple') warn.push('간이과세자는 직전 연도 공급대가가 4,800만원 미만이면 세금계산서를 발급하지 않아요. 해당되는지 세무사에게 먼저 확인해 주세요.');
+      const r = hometaxRows(bills, sup, st.cp);
+      if (r.skipped.length) warn.push(r.skipped.length + '건은 상대방 정보가 부족해 양식에서 빠져요. (' + Array.from(new Set(r.skipped.map(x => x.why))).join(', ') + ')');
+      files = Math.max(1, Math.ceil(r.used.length / HT_MAX));
+      if (!r.used.length) can = false;
+      if (r.used.length > HT_MAX) warn.push('한 번에 100건까지라서 파일 ' + files + '개로 나눠 만들어요.');
+      label = r.used.length ? '홈택스 양식 만들기 (' + r.used.length + '건' + (files > 1 ? ', 파일 ' + files + '개' : '') + ')' : '홈택스 양식 만들기';
+    } else {
+      label = dest === 'tax' ? '세무사에게 보낼 파일 만들기' : '엑셀 파일로 저장';
+      if (bills.some(b => !nameKey(b.insurer))) warn.push('청구기관 이름이 없는 계산서가 있어요. 표에는 상대방 칸이 비어서 나와요.');
+    }
+    $('#txWarn', panel).innerHTML = warn.map(w => '<p>' + esc(w) + '</p>').join('');
+    $('#txWarn', panel).hidden = !warn.length;
+    const go = $('#txGo', panel); go.disabled = !can; go.textContent = label;
+  }
+  function conPaint() {
+    const a = st.acct, box = $('#txCon', panel);
+    box.hidden = dest !== 'tax';
+    $$('button', box).forEach(b => { const k = b.dataset.c; b.disabled = !(k === 'mail' ? a.e : a.t); });
+  }
+  function paint() {
+    $$('#txPer button', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === per)));
+    $$('#txDest button', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === dest)));
+    $('#txPaid', panel).setAttribute('aria-pressed', String(paidOnly));
+    $('#txCustom', panel).hidden = per !== 'custom';
+    $('#txAcct', panel).hidden = dest !== 'tax';
+    const keys = Array.from(new Set(sel().map(b => nameKey(b.insurer)).filter(Boolean)));
+    $('#txCp', panel).innerHTML = keys.length ? '<h3 class="suh">상대방 (청구기관) 정보</h3>' + cpHtml(keys) : '';
+    ['n', 'e', 't'].forEach(k => { const el = $('[data-a="' + k + '"]', panel); if (el && document.activeElement !== el) el.value = st.acct[k] || ''; });
+    conPaint(); info();
+  }
+
+  /* 파일 보내기: 폰의 공유 화면(여러 파일도 한 번에). 안 되면 내려받기 */
+  async function shareFiles(files, title) {
+    try {
+      if (navigator.canShare && navigator.canShare({ files })) { await navigator.share({ files, title }); return 'shared'; }
+    } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    files.forEach((f, i) => setTimeout(() => {
+      const u = URL.createObjectURL(f), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000);
+    }, i * 400));
+    return 'saved';
+  }
+  const mkFile = (bytes, name) => new File(bytes, name, { type: XLSX_MIME });
+
+  async function go() {
+    const bills = sel(); if (!bills.length) return;
+    const tag = rangeText();
+    try {
+      let files = [];
+      if (dest === 'hometax') {
+        const r = hometaxRows(bills, supplier(), st.cp);
+        for (let i = 0; i * HT_MAX < r.rows.length; i++) {
+          const chunk = r.rows.slice(i * HT_MAX, (i + 1) * HT_MAX);
+          files.push(mkFile(xlsx('엑셀업로드양식', hometaxSheet(chunk), { text: true }), '홈택스일괄발급_' + tag + (r.rows.length > HT_MAX ? '_' + (i + 1) : '') + '.xlsx'));
+        }
+      } else {
+        files.push(mkFile(xlsx('세무자료', genericRows(bills, st.cp), { head: true, widths: [12, 22, 14, 10, 12, 14, 12, 10, 12, 10, 12] }), '세무자료_' + tag + '.xlsx'));
+      }
+      if (!files.length) return;
+      const r = await shareFiles(files, dest === 'hometax' ? '홈택스 일괄발급 양식' : '세무 자료');
+      if (r === 'saved') A.toast(files.length > 1 ? '파일 ' + files.length + '개를 저장했습니다' : '엑셀 파일을 저장했습니다');
+    } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
+  }
+  function contact(k) {
+    const a = st.acct, bills = sel(), total = bills.reduce((s, b) => s + split(b.total).total, 0);
+    const msg = (supplier().sName ? '[' + supplier().sName + '] ' : '') + '세무 자료(' + rangeText() + ', 계산서 ' + bills.length + '건, 합계 ' + num(total) + '원 부가세 포함) 보냅니다. 엑셀 파일은 따로 보내 드릴게요.';
+    const x = document.createElement('a');
+    if (k === 'mail') x.href = 'mailto:' + encodeURIComponent(a.e || '').replace(/%40/g, '@') + '?subject=' + encodeURIComponent('세무 자료 ' + rangeText()) + '&body=' + encodeURIComponent(msg);
+    else if (k === 'sms') x.href = 'sms:' + String(a.t || '').replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(msg);
+    else x.href = 'tel:' + String(a.t || '').replace(/[^\d+]/g, '');
+    document.body.appendChild(x); x.click(); x.remove();
+  }
+
+  function open(list) {
+    if (!panel) build();
+    recs = Array.isArray(list) ? list : [];
+    paint();
+    panel.hidden = false;
+    document.documentElement.classList.add('doc-open');
+    try { history.pushState({ bx: 1, tx: 1 }, ''); } catch (e) {}
+    $('.dbody', panel).scrollTop = 0;
+  }
+  function hide() { panel.hidden = true; }
+  function close() { if (history.state && history.state.tx) history.back(); else hide(); }
+
+  window.TowTax = { open, getType, setType };
+})();

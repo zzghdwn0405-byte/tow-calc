@@ -14,7 +14,7 @@
   const FIELDS = [
     ['sName', '상호 (회사 이름)', 'text', '필수'], ['sRep', '대표자', 'text', ''], ['sReg', '사업자번호', 'text', '000-00-00000'],
     ['sAddr', '사업장 소재지', 'text', ''], ['sBiz', '업태', 'text', ''], ['sItem', '종목', 'text', ''],
-    ['sTel', '연락처', 'tel', ''], ['account', '계좌번호 (은행 포함)', 'text', '']
+    ['sTel', '연락처', 'tel', ''], ['sEmail', '이메일 (세금계산서 보낼 때 써요)', 'email', ''], ['account', '계좌번호 (은행 포함)', 'text', '']
   ];
   const NOTICE = [
     '요금은 국토교통부 신고·수리 「구난형 특수자동차 운임·요금표」(2020.10.1 시행)를 기준으로 계산하는 보조 도구예요. 요금표가 바뀌었거나 신고한 요금이 다르면 실제와 다를 수 있으니, 청구 전에 금액을 확인해 주세요.',
@@ -43,6 +43,8 @@
       <div class="dbody"><div class="dform">
         <p class="dnote" id="suNote">표준계산서 「공급자」 칸에 들어가는 우리 회사 정보예요. 한 번 적어 두면 이 폰에 저장돼서 다음부터 그대로 나와요. 안 적은 칸은 인쇄 후 손으로 쓰면 돼요.</p>
         <div class="dg open sufields"><div class="dfs">${FIELDS.map(f => `<label class="fld" for="su_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="su_${f[0]}" data-k="${f[0]}" type="${f[2]}"${f[2] === 'tel' ? ' inputmode="tel"' : ''} placeholder="${esc(f[3])}" autocomplete="off"></span></label>`).join('')}</div></div>
+        <div class="dg open" id="suTax"><div class="dfs"><div class="fld"><span class="fl">과세 유형 (세무 자료 저장에 써요)</span><div class="pick" id="suType" role="group" aria-label="과세 유형"><button type="button" data-v="general" aria-pressed="true">일반과세자</button><button type="button" data-v="simple" aria-pressed="false">간이과세자</button></div></div>
+          <p class="hint">잘 모르면 일반과세자로 두세요. 사업자등록증에 적혀 있어요.</p></div></div>
         <div class="dg open" id="suKey" hidden><div class="dfs">
           <label class="fld" for="su_kkey"><span class="fl">카카오 지도 키 (선택)</span><span class="fi"><input id="su_kkey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="JavaScript 키 32자리"></span></label>
           <p class="hint">「내 위치로 채우기」를 쓰려면 본인 카카오디벨로퍼스 계정에서 만든 JavaScript 키를 넣고, 콘솔의 해당 키에 이 앱 주소를 등록해야 해요. 비워 두면 위치 기능은 꺼져 있어요.</p>
@@ -58,14 +60,17 @@
     $('#suClose', su).addEventListener('click', () => closeSu(true));
     $('#suLater', su).addEventListener('click', () => closeSu(true));
     $('#suSave', su).addEventListener('click', save);
+    $('#suType', su).addEventListener('click', e => { const b = e.target.closest('button'); if (b) typeSet(b.dataset.v); });
     window.addEventListener('popstate', () => { if (su && !su.hidden && !(history.state && history.state.su)) hideSu(); if (ab && !ab.hidden && !(history.state && history.state.su)) hideAb(); });
     su.addEventListener('keydown', e => { if (e.key === 'Escape') closeSu(true); });
   }
 
+  const typeSet = v => { Array.from(su.querySelectorAll('#suType button')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); su.dataset.tt = v; };
   function openSetup(isFirst) {
     if (!su) buildSetup();
     first = !!isFirst;
     FIELDS.forEach(f => { $('#su_' + f[0], su).value = D.P[f[0]] || ''; });
+    typeSet(window.TowTax ? TowTax.getType() : 'general');
     $('#suKey', su).hidden = !needsKey();
     if (needsKey()) $('#su_kkey', su).value = storedKey();
     $('#suFirst', su).hidden = !first;
@@ -92,6 +97,7 @@
     }
     FIELDS.forEach(f => { D.P[f[0]] = $('#su_' + f[0], su).value.trim(); });
     D.save();
+    if (window.TowTax && su.dataset.tt) TowTax.setType(su.dataset.tt);
     setSetup({ at: new Date().toISOString(), agreed: first ? true : !!(getSetup() && getSetup().agreed) });
     toast(reload ? '저장했습니다 — 위치 설정을 적용하려고 앱을 다시 불러와요' : '저장했습니다');
     closeSu(false);

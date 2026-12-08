@@ -15,9 +15,7 @@
     const m = String(s || '').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
     return m ? m[1] + '년 ' + (+m[2]) + '월 ' + (+m[3]) + '일' : String(s || '');
   }
-  const footer = manual => (manual
-    ? '※ 일부 수정 항목은 현장 협의·증빙 기준 · 금액은 부가가치세 포함'
-    : '※ 금액은 부가가치세 포함');
+  const footer = manual => (manual ? ['※ 일부 수정 항목은 현장 협의·증빙 기준'] : []);
 
   function rr(c, x, y, w, h, r, tl, tr, bl, br) {   // 모서리를 따로 둥글게 하는 사각형 경로
     c.beginPath();
@@ -105,7 +103,8 @@
     y += 70; rule(y, true); y += 40;
 
     // ── 안내
-    const notes = [footer(d.manual)];
+    const notes = footer(d.manual);
+    if (d.wxNote) notes.unshift('※ 기상특보 할증 근거: ' + d.wxNote);
     notes.forEach(n => wrap(n, IW, 26, 500).forEach(ln => { text(ln, W / 2, y + 26, 26, 500, C.ink3, 'center'); y += 38; }));
     y += 34;
     return { bodyTop, bottom: y };
@@ -122,7 +121,7 @@
       name: String(P.sName || '').trim() || '견인 요금',
       tel: String(P.sTel || '').trim(),
       date: dateText(P.date || U.today()),
-      info, lines: r.lines, total: r.total, manual: !!r.manual
+      info, lines: r.lines, total: r.total, manual: !!r.manual, wxNote: r.wxNote || ''
     };
   }
 

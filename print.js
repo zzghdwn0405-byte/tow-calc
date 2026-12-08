@@ -30,7 +30,7 @@
     { id: 'g4', title: '공급자 (우리 회사)', hint: '한 번 적어 두면 이 폰에 저장돼서 다음에도 그대로 나와요.', f: [
       ['sName', '상호', 'text', '', true], ['sRep', '대표자', 'text', '', true], ['sReg', '사업자번호', 'text', '000-00-00000', true],
       ['sAddr', '사업장 소재지', 'text', '', true], ['sBiz', '업태', 'text', '', true], ['sItem', '종목', 'text', '', true],
-      ['sTel', '연락처', 'tel', '', true], ['account', '계좌번호 (은행 포함)', 'text', '', true]] }
+      ['sTel', '연락처', 'tel', '', true], ['sEmail', '이메일 (세금계산서용)', 'text', '', true], ['account', '계좌번호 (은행 포함)', 'text', '', true]] }
   ];
   const ALL = GROUPS.flatMap(g => g.f.map(a => ({ k: a[0], label: a[1], type: a[2], opt: a[3], keep: !!a[4] })));
   const P = {};
@@ -319,10 +319,9 @@
     lab('계좌번호 :', 106, tBot + 46, 36);
     ln(368, tBot + 62, X1, tBot + 62, 2); val(P_.account, 368, X1, tBot + 46, 36);
     // 금액을 직접 고친 항목이 있으면 맨 아래 문구도 그에 맞게 바꾼다(자동 산출값으로 되돌리면 원래 문구로 돌아온다)
-    tx(M.r.manual
-      ? '※ 일부 수정 항목은 현장 협의·증빙 기준 · 금액은 부가가치세 포함'
-      : '※ 금액은 부가가치세 포함',
-      874, tBot + 104, { size: 26, w: 400, align: 'center', color: '#555', maxW: 1560 });
+    const wx = M.r.wxNote ? '※ 기상특보 할증 근거: ' + M.r.wxNote : '';          // 기상특보 할증을 적용했으면 근거(특보 종류·구역·발표시각)를 같이 적는다
+    if (wx) tx(wx, 874, tBot + 88, { size: 25, w: 500, align: 'center', color: '#222', maxW: 1560 });
+    if (M.r.manual) tx('※ 일부 수정 항목은 현장 협의·증빙 기준', 874, tBot + (wx ? 126 : 104), { size: 26, w: 400, align: 'center', color: '#555', maxW: 1560 });
   }
 
 

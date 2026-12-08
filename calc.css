@@ -512,3 +512,12 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 .dtabs button{min-height:48px;border:2px solid var(--line2);border-radius:12px;background:var(--sheet);color:var(--ink);font-size:15px;font-weight:800;letter-spacing:-.03em}
 .dtabs button[aria-selected="true"]{background:var(--sign);border-color:var(--sign);color:var(--sign-ink)}
 
+
+/* 세무 자료로 저장 */
+#tx .txcp .suh{margin:14px 0 2px;font-size:16.5px}
+#tx .txok{min-height:18px;margin:-2px 0 4px;font-size:13.5px;font-weight:700;color:var(--ink3)}
+#tx .txok.bad{color:#b3261e}
+#tx .txmore summary{min-height:48px;display:flex;align-items:center;font-size:14.5px;font-weight:700;color:var(--ink2);cursor:pointer}
+#tx #txWarn p{margin:0 0 6px;color:#8a4b00}
+#tx #txCon{margin:0 0 12px}
+#tx .btn:disabled{opacity:.45}

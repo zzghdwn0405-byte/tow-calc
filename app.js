@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v6';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
+  const APP_VERSION = 'v7';   // sw.js 캐시 이름(tow-calc-vN)과 항상 같이 올린다
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;
@@ -11,7 +11,7 @@
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, ferry: '', toll: '', other: '', ov: {},
+    surcharge: {}, wxNote: '', ferry: '', toll: '', other: '', ov: {},
     multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' }
   };
   let editAmt = false;
@@ -19,7 +19,7 @@
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, ferry: '', toll: '', other: '', ov: {},
+    surcharge: {}, wxNote: '', ferry: '', toll: '', other: '', ov: {},
     multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' }
   }));
 
@@ -117,6 +117,7 @@
     r.lines = auto.lines.map(l => (S.ov[l.key] != null ? Object.assign({}, l, { amount: S.ov[l.key], manual: true, autoAmount: l.amount }) : l));
     r.total = r.lines.reduce((s, l) => s + l.amount, 0);
     r.manual = r.lines.some(l => l.manual);
+    r.wxNote = S.surcharge.weather ? String(S.wxNote || '').trim() : '';   // 기상특보 할증 근거(없으면 빈 문자열)
     return r;
   }
   // 차량·작업·거리처럼 계산의 바탕이 바뀌면 직접 수정한 금액은 맞지 않으므로 지운다
@@ -192,6 +193,15 @@
       row.classList.toggle('off', !!blocked);
     });
 
+    // 기상특보 할증 — 근거 칸(영수증에 같이 적힘). 홈 날씨 카드에서 받아 둔 경보가 있으면 자동으로 채운다
+    {
+      const on = !!sel.weather, w = $('#wxNoteW');
+      w.hidden = !on;
+      if (!on) { S.wxNote = ''; delete S.wxNoteTouched; }
+      else if (!S.wxNote && !S.wxNoteTouched && window.TowWx && TowWx.basis) S.wxNote = TowWx.basis() || '';
+      if (document.activeElement !== $('#wxNote')) $('#wxNote').value = S.wxNote;
+    }
+
     // 결과
     const r = calcAll();
     const rareOn = F.SURCHARGES.filter(s => s.hazard && sel[s.id]).length;
@@ -254,6 +264,7 @@
     });
     $('#km').addEventListener('input', e => { baseChanged(); S.km = cleanKm(e.target.value); e.target.value = S.km; update(); });
     $('#craneHours').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.craneHours = +v || 4; update2(); });
+    $('#wxNote').addEventListener('input', e => { S.wxNote = e.target.value.slice(0, 160); S.wxNoteTouched = true; update(); });
     $('#multiText').addEventListener('input', e => { S.multi.reasonText = e.target.value.slice(0, 40); update(); });
     $('#storageDays').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.storageDays = +v || 1; update2(); });
     $$('[data-real]').forEach(inp => inp.addEventListener('input', e => {
@@ -302,7 +313,7 @@
     window.addEventListener('scroll', () => { $('#plate').classList.toggle('small', window.scrollY > 90); }, { passive: true });
   }
   function resetAll() {
-    Object.assign(S, fresh()); editAmt = false;
+    Object.assign(S, fresh()); delete S.wxNoteTouched; editAmt = false;
     $('#km').value = '';
     $$('[data-real]').forEach(i => { i.value = ''; });
     update();

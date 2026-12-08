@@ -127,6 +127,16 @@
   }, () => {});
   window.addEventListener('online', () => { if (perm && API && saved && Date.now() - saved.at > 10 * 60000) locate(true); });
   setInterval(() => { if (!busy && saved) summary(); }, 60000);
-  window.TowWx = { state: () => ({ open, busy, err, saved: !!saved }), reload: () => locate(false) };
+  /* 계산서·영수증에 적을 「기상특보 할증 근거」 — 3시간 안에 받은 자료에 요금표 할증 대상 경보(호우·대설·태풍·폭염)가 있을 때만 만든다.
+     구역은 기상청이 적은 특보 구역을 그대로 옮기고, 발표시각(tmFc)이 있으면 같이 적는다. */
+  const fmtAt = v => { const m = String(v || '').match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/); return m ? m[1] + '.' + m[2] + '.' + m[3] + '. ' + m[4] + ':' + m[5] : String(v || ''); };
+  function basis() {
+    if (!saved || Date.now() - saved.at > 3 * 3600e3) return '';
+    const w = warnInfo(saved.d); if (!w) return '';
+    let el = w.filter(x => x.level === '경보' && ELIG[x.kind]);
+    const ex = el.filter(x => x.hit === 'exact'); if (ex.length) el = ex;
+    return el.map(x => [x.kind + x.level, x.areas ? '구역 ' + String(x.areas).slice(0, 70) : '', (x.tmFc || x.at) ? '기상청 ' + fmtAt(x.tmFc || x.at) + ' 발표' : '기상청'].filter(Boolean).join(' · ')).join(' / ').slice(0, 160);
+  }
+  window.TowWx = { basis, state: () => ({ open, busy, err, saved: !!saved }), reload: () => locate(false) };
   paint();
 })();
