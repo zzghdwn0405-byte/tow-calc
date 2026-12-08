@@ -18,6 +18,9 @@
   }
   const fmtBiz = s => { const d = digits(s).slice(0, 10); return d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; };
   const nameKey = s => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  /* 상대방 정보를 묶는 열쇠: 청구기관 이름이 있으면 그 이름(같은 곳은 한 번만 적음), 없으면 그 계산서 한 장 */
+  const keyOf = b => nameKey(b.insurer) || 'bill:' + b.id;
+  const nameOf = (b, cpMap) => nameKey(b.insurer) || nameKey(((cpMap || {})[keyOf(b)] || {}).name);
   const p2 = n => String(n).padStart(2, '0');
   const ymd = ts => { const d = new Date(ts); return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()); };
 
@@ -100,7 +103,7 @@
     const r = new Array(59).fill('');
     r[0] = '01'; r[1] = ymd(b.ts);
     r[2] = digits(sup.sReg); r[4] = sup.sName || ''; r[5] = sup.sRep || ''; r[6] = sup.sAddr || ''; r[7] = sup.sBiz || ''; r[8] = sup.sItem || ''; r[9] = sup.sEmail || '';
-    r[10] = digits(cp.reg); r[12] = nameKey(b.insurer); r[13] = cp.rep || ''; r[14] = cp.addr || ''; r[15] = cp.biz || ''; r[16] = cp.item || ''; r[17] = cp.email || '';
+    r[10] = digits(cp.reg); r[12] = nameKey(b.insurer) || nameKey(cp.name); r[13] = cp.rep || ''; r[14] = cp.addr || ''; r[15] = cp.biz || ''; r[16] = cp.item || ''; r[17] = cp.email || '';
     r[19] = String(s.supply); r[20] = String(s.tax);
     r[21] = [b.carNo, b.carName].filter(Boolean).join(' ').slice(0, 150);
     r[22] = p2(new Date(b.ts).getDate()); r[23] = ITEM; r[25] = '1'; r[26] = String(s.supply); r[27] = String(s.supply); r[28] = String(s.tax); r[29] = String(b.carNo || '').slice(0, 100);
@@ -109,8 +112,8 @@
   }
   /* 건별로 홈택스에 올릴 수 있는지 — 안 되면 이유를 돌려준다 */
   function hometaxWhy(b, cpMap) {
-    const k = nameKey(b.insurer), cp = cpMap[k];
-    if (!k) return '청구기관 이름 없음';
+    const cp = cpMap[keyOf(b)];
+    if (!nameOf(b, cpMap)) return '상대 상호(이름) 필요';
     if (!cp || !bizValid(cp.reg)) return '상대 사업자번호 필요';
     if (!String(cp.rep || '').trim()) return '상대 대표자 이름 필요';
     return '';
@@ -120,7 +123,7 @@
     bills.forEach(b => {
       const why = hometaxWhy(b, cpMap);
       if (why) { skipped.push({ b, why }); return; }
-      rows.push(hometaxRow(b, sup, cpMap[nameKey(b.insurer)])); used.push(b);
+      rows.push(hometaxRow(b, sup, cpMap[keyOf(b)])); used.push(b);
     });
     return { rows, used, skipped };
   }
@@ -131,16 +134,16 @@
   function genericRows(bills, cpMap) {
     let a = 0, t = 0, g = 0;
     const rows = bills.map(b => {
-      const s = split(b.total), cp = cpMap[nameKey(b.insurer)] || {};
+      const s = split(b.total), cp = cpMap[keyOf(b)] || {};
       a += s.supply; t += s.tax; g += s.total;
       const d = new Date(b.ts), pd = b.paidAt ? new Date(b.paidAt) : null;
-      return [d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), nameKey(b.insurer), cp.reg ? fmtBiz(cp.reg) : '', cp.rep || '', b.carNo || '', b.carName || '', s.supply, s.tax, s.total,
+      return [d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()), nameOf(b, cpMap), cp.reg ? fmtBiz(cp.reg) : '', cp.rep || '', b.carNo || '', b.carName || '', s.supply, s.tax, s.total,
         b.paid ? '입금완료' : '미입금', pd ? pd.getFullYear() + '-' + p2(pd.getMonth() + 1) + '-' + p2(pd.getDate()) : ''];
     });
     return [GEN_HEAD].concat(rows, [['합계', bills.length + '건', '', '', '', '', a, t, g, '', '']]);
   }
 
-  window.TowTaxCore = { split, bizValid, fmtBiz, digits, nameKey, crc32, xlsx, HT_HEAD, HT_NOTE, HT_MAX, hometaxRow, hometaxWhy, hometaxRows, hometaxSheet, genericRows, GEN_HEAD };
+  window.TowTaxCore = { keyOf, nameOf, split, bizValid, fmtBiz, digits, nameKey, crc32, xlsx, HT_HEAD, HT_NOTE, HT_MAX, hometaxRow, hometaxWhy, hometaxRows, hometaxSheet, genericRows, GEN_HEAD };
 
   /* ───────────── 화면 ───────────── */
   const A = window.TowApp, D = window.TowDoc;
@@ -187,12 +190,12 @@
     panel.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="txClose" aria-label="닫기">${closeSvg}</button><h2>세무 자료</h2></header>
       <div class="dbody"><div class="dform">
-        <p class="dnote">서류함의 표준계산서를 골라 엑셀 파일로 만들어요. 홈택스나 세무서로 자동 전송되는 건 아니고, 만든 파일을 직접 올리거나 세무사 사무실에 보내는 방식이에요.</p>
-        <div class="fld"><span class="fl">보낼 곳</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="hometax" aria-pressed="false">홈택스 일괄발급</button><button type="button" data-d="tax" aria-pressed="false">세무사 사무실</button><button type="button" data-d="file" aria-pressed="false">파일로 저장</button></div></div>
-        <div class="fld"><span class="fl">기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="all" aria-pressed="false">전체</button><button type="button" data-p="custom" aria-pressed="false">직접 고르기</button></div></div>
+        <p class="dnote">순서대로 고르면 엑셀 파일이 만들어져요. 홈택스나 세무서로 저절로 전송되지는 않고, 만든 파일을 직접 올리거나 세무사에게 보내요.</p>
+        <div class="fld"><span class="fl">1. 어디에 쓸까요</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="hometax" aria-pressed="false">홈택스 일괄발급</button><button type="button" data-d="tax" aria-pressed="false">세무사 사무실</button><button type="button" data-d="file" aria-pressed="false">파일로 저장</button></div></div>
+        <div class="fld"><span class="fl">2. 기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="all" aria-pressed="false">전체</button><button type="button" data-p="custom" aria-pressed="false">직접 고르기</button></div></div>
         <div class="dg open" id="txCustom" hidden><div class="dfs"><label class="fld" for="txFrom"><span class="fl">시작일</span><span class="fi"><input id="txFrom" type="date"></span></label><label class="fld" for="txTo"><span class="fl">끝일</span><span class="fi"><input id="txTo" type="date"></span></label></div></div>
-        <div class="fld"><span class="fl">거르기</span><div class="pick"><button type="button" id="txPaid" aria-pressed="true">입금완료만</button></div></div>
-        <div class="txhead"><h3 class="suh">보낼 계산서 고르기</h3><span class="txbtns"><button type="button" id="txAllOn">전체 선택</button><button type="button" id="txAllOff">전체 해제</button></span></div>
+        <div class="fld"><span class="fl">입금</span><div class="pick"><button type="button" id="txPaid" aria-pressed="true">입금된 것만 보기</button></div></div>
+        <div class="txhead"><h3 class="suh">3. 보낼 계산서 고르기</h3><span class="txbtns"><button type="button" id="txAllOn">전체 선택</button><button type="button" id="txAllOff">전체 해제</button></span></div>
         <div id="txList"></div>
         <p class="bxsum" id="txSum"></p>
         <div class="dg open" id="txAcct" hidden><div class="dfs">
@@ -204,7 +207,7 @@
         <div id="txCp"></div>
         <div class="dnote" id="txWarn"></div>
         <button type="button" class="btn bxbtn" id="txGo">미리보기</button>
-        <p class="dnote">상대방 사업자번호는 한 번 적으면 청구기관 이름별로 이 폰에 저장돼요. 이 앱은 세무·회계 전문 서비스가 아니에요. 신고·발급 전에 세무사나 홈택스 안내로 꼭 확인해 주세요.</p>
+        <p class="dnote">받는 쪽 정보는 한 번 적으면 이 폰에 저장돼요(보험사처럼 이름이 있는 곳은 이름별로). 이 앱은 세무·회계 전문 서비스가 아니에요. 신고·발급 전에 세무사나 홈택스 안내로 꼭 확인해 주세요.</p>
       </div></div>`;
     document.body.appendChild(panel);
 
@@ -262,15 +265,18 @@
   const cpHtml = keys => keys.map(k => {
     const o = cpOf(k), d = digits(o.reg), good = d.length === 10 && bizValid(o.reg), ok = d.length === 10 ? (good ? '확인됨' : '번호를 다시 확인해 주세요') : '';
     const fl = (f, label, ph, extra) => `<label class="fld" for="tx_${esc(k)}_${f}"><span class="fl">${label}</span><span class="fi"><input id="tx_${esc(k)}_${f}" data-k="${esc(k)}" data-f="${f}" type="${f === 'email' ? 'email' : 'text'}" value="${esc(o[f] || '')}" placeholder="${ph}" autocomplete="off"${extra || ''}></span></label>`;
-    return `<div class="dg open txcp"><div class="dfs"><h3 class="suh">${esc(k)}</h3>
+    const own = k.indexOf('bill:') === 0, bb = own ? recs.find(r => 'bill:' + r.id === k) : null;
+    const title = own ? esc(bb ? [bb.carNo || '차량번호 없음', dstr(bb.ts), num(bb.total) + '원'].join(' · ') : '이 계산서') : esc(k);
+    return `<div class="dg open txcp"><div class="dfs"><h3 class="suh">${title}</h3>
+      ${own ? fl('name', '상호 (받는 회사 이름)', '예: ○○보험, ○○상사') : ''}
       ${fl('reg', '사업자번호', '000-00-00000', ' inputmode="numeric" maxlength="12"')}<p class="hint txok${d.length === 10 && !good ? ' bad' : ''}">${ok}</p>
       ${fl('rep', '대표자 이름', '홈택스 양식에 필요해요')}
       <details class="txmore"><summary>주소·업태·종목·이메일 (선택)</summary>${fl('addr', '사업장 주소', '')}${fl('biz', '업태', '')}${fl('item', '종목', '')}${fl('email', '이메일', '')}</details></div></div>`;
   }).join('');
 
   function rowHtml(b) {
-    const k = nameKey(b.insurer), why = dest === 'hometax' ? hometaxWhy(b, st.cp) : '';
-    return `<label class="cs-ck txrow"><input type="checkbox" data-id="${esc(b.id)}"${chosen.has(b.id) ? ' checked' : ''}><span class="ckb" aria-hidden="true"></span><span class="cst">${esc([b.carNo, k || '(청구기관 없음)'].filter(Boolean).join(' · '))}<small>${dstr(b.ts)} · ${b.paid ? '입금완료' : '미입금'} · ${num(b.total)}원${why ? ' · <i class="txneed">' + esc(why) + '</i>' : ''}</small></span></label>`;
+    const k = nameOf(b, st.cp), why = dest === 'hometax' ? hometaxWhy(b, st.cp) : '';
+    return `<label class="cs-ck txrow"><input type="checkbox" data-id="${esc(b.id)}"${chosen.has(b.id) ? ' checked' : ''}><span class="ckb" aria-hidden="true"></span><span class="cst">${esc([b.carNo, k || '(상대방 이름 아직 없음)'].filter(Boolean).join(' · '))}<small>${dstr(b.ts)} · ${b.paid ? '입금완료' : '미입금'} · ${num(b.total)}원${why ? ' · <i class="txneed">' + esc(why) + '</i>' : ''}</small></span></label>`;
   }
   function paintList() {
     const f = filtered();
@@ -288,16 +294,16 @@
       if (miss.length) { warn.push('홈 화면 아래 「회사 정보」에서 우리 회사 ' + miss.join('·') + '를 먼저 적어 주세요.'); can = false; }
       if (getType() === 'simple') warn.push('간이과세자는 직전 연도 공급대가가 4,800만원 미만이면 세금계산서를 발급하지 않아요. 해당되는지 세무사에게 먼저 확인해 주세요.');
       const r = hometaxRows(bills, sup, st.cp);
-      if (r.skipped.length) warn.push(r.skipped.length + '건은 상대방 정보가 부족해 양식에서 빠져요. 아래 칸을 채우면 들어가요.');
+      if (r.skipped.length) warn.push(r.skipped.length + '건은 받는 쪽 정보가 모자라 양식에서 빠져요. 바로 아래 「받는 쪽 정보」 칸에 적으면 들어가요.');
       if (bills.length && !r.used.length) can = false;
-    } else if (bills.some(b => !nameKey(b.insurer))) warn.push('청구기관 이름이 없는 계산서가 있어요. 표에는 상대방 칸이 비어서 나와요.');
+    } else if (bills.some(b => !nameOf(b, st.cp))) warn.push('상대방 이름이 없는 계산서가 있어요. 아래 「받는 쪽 정보」에 적으면 표에 같이 나와요.');
     $('#txWarn', panel).innerHTML = warn.map(w => '<p>' + esc(w) + '</p>').join('');
     $('#txWarn', panel).hidden = !warn.length;
     $('#txGo', panel).disabled = !can;
   }
   function paintRest() {
-    const keys = Array.from(new Set(picked().map(b => nameKey(b.insurer)).filter(Boolean)));
-    $('#txCp', panel).innerHTML = keys.length ? '<h3 class="suh">상대방 (청구기관) 정보</h3>' + cpHtml(keys) : '';
+    const keys = Array.from(new Set(picked().map(keyOf)));
+    $('#txCp', panel).innerHTML = keys.length ? '<h3 class="suh">받는 쪽(상대방) 정보 — 여기에 직접 적어요</h3>' + cpHtml(keys) : '';
     paintList(); info();
   }
   function paintAll() {
@@ -321,13 +327,13 @@
     lines.push(`<p class="bxsum">보낼 계산서 <b>${used.length}건</b> · 합계 <b>${num(t.total)}원</b><br>공급가액 <b>${num(t.supply)}원</b> + 부가세 <b>${num(t.tax)}원</b></p>`);
     if (ht) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">공급자 (우리 회사)</h3><p>${esc(sup.sName)} · 대표 ${esc(sup.sRep)}<br>사업자번호 ${esc(fmtBiz(sup.sReg))}${sup.sAddr ? '<br>' + esc(sup.sAddr) : ''}${sup.sEmail ? '<br>' + esc(sup.sEmail) : ''}</p></div></div>`);
     used.forEach(b => {
-      const s = split(b.total), k = nameKey(b.insurer), cp = cpOf(k);
+      const s = split(b.total), k = nameOf(b, st.cp), cp = cpOf(keyOf(b));
       lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">${dstr(b.ts)} · ${esc(k || '(상대방 없음)')}</h3>
         <p>${esc([b.carNo, b.carName].filter(Boolean).join(' '))}${cp.reg ? '<br>상대 사업자번호 ' + esc(fmtBiz(cp.reg)) + (cp.rep ? ' · 대표 ' + esc(cp.rep) : '') : ''}</p>
         <p class="txamt">공급가액 <b>${num(s.supply)}</b> + 부가세 <b>${num(s.tax)}</b> = <b>${num(s.total)}원</b></p>
         <p class="hint">${ht ? (b.paid ? '영수(01) · 현금 ' + num(s.total) + '원' : '청구(02) · 외상미수금 ' + num(s.total) + '원') + ' · 일반 세금계산서(01)' : (b.paid ? '입금완료' : '미입금')}</p></div></div>`);
     });
-    if (r.skipped.length) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">양식에서 빠지는 계산서 ${r.skipped.length}건</h3>${r.skipped.map(x => `<p>${dstr(x.b.ts)} · ${esc([x.b.carNo, nameKey(x.b.insurer)].filter(Boolean).join(' · '))} — <i class="txneed">${esc(x.why)}</i></p>`).join('')}</div></div>`);
+    if (r.skipped.length) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">양식에서 빠지는 계산서 ${r.skipped.length}건</h3>${r.skipped.map(x => `<p>${dstr(x.b.ts)} · ${esc([x.b.carNo, nameOf(x.b, st.cp)].filter(Boolean).join(' · '))} — <i class="txneed">${esc(x.why)}</i></p>`).join('')}</div></div>`);
     if (dest === 'tax') lines.push(`<div class="pick" id="txCon"><button type="button" data-c="mail"${st.acct.e ? '' : ' disabled'}>메일 쓰기</button><button type="button" data-c="sms"${st.acct.t ? '' : ' disabled'}>문자 쓰기</button><button type="button" data-c="tel"${st.acct.t ? '' : ' disabled'}>전화 걸기</button></div><p class="hint">파일을 만든 뒤 메일·문자로 보내거나, 위 버튼으로 세무사에게 먼저 알릴 수 있어요.</p>`);
     $('#txvBody', view).innerHTML = lines.join('');
     $('#txvMake', view).disabled = !used.length;
