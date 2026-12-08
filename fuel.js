@@ -300,7 +300,7 @@
       paint();
     }, e => {
       busy = false; posErr = e && e.code === 1 ? 'denied' : 'fail'; paint();
-    }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
   }
   function find() { setOpen(true); locate(); }
 
