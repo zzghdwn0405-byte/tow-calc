@@ -14,7 +14,7 @@
   const API = String(B.fuelApi || '').replace(/\/+$/, '');          // 주변 주유소 중계기(tools/opinet_worker.js) 주소 — 있으면 전국 어디서든 내 위치 주변을 그때그때 받아 온다
   const BASE = B.fuelBase || 'https://zzghdwn0405-byte.github.io/driver-30s/data/';
   const $ = s => root.querySelector(s);
-  const CK = 'tc.fuel', SK = 'tc.fuelSt', RK = 'tc.fuelRegion', EK = 'tc.fuelEff', PK = 'tc.fuelPos', TK = 'tc.fuelTab', NK = 'tc.fuelNav', DK = 'tc.fuelRad', LK = 'tc.fuelL';
+  const CK = 'tc.fuel', SK = 'tc.fuelSt', RK = 'tc.fuelRegion', EK = 'tc.fuelEff', PK = 'tc.fuelPos', TK = 'tc.fuelTab', NK = 'tc.fuelNav', FK = 'tc.fuelFav', DK = 'tc.fuelRad', LK = 'tc.fuelL';
   const TYPES = [['diesel', '경유', 'd'], ['gasoline', '휘발유', 'g'], ['lpg', 'LPG', 'l']];
   const RADS = [3, 5, 10];
   /* 길찾기 앱 — 목적지(주유소)를 그 앱으로 넘긴다. 앱 주소(tmap:// 등)가 안 열리면(앱이 없으면) 웹 주소로 대신 연다 */
@@ -34,6 +34,9 @@
   let D = { f: null, r: null, st: null, at: 0 };           // 받아 둔 자료: 전국 평균 / 시·도 평균 / 주유소별
   let tab = lsGet(TK), region = lsGet(RK), open = false, online = true, loading = true, lastTry = 0;
   if (!TYPES.some(t => t[0] === tab)) tab = 'diesel';
+  let fav = {}; { const a = jget(FK); if (a && !Array.isArray(a)) fav = a; else if (Array.isArray(a)) a.forEach(i => { fav[i] = 1; }); }   // 내 카드 되는 주유소(★) — 이 폰에만 저장
+  let favOnly = lsGet(FK + 'On') === '1';
+  const favN = () => Object.keys(fav).length;
   let nav = lsGet(NK); if (!NAVS.some(n => n[0] === nav)) nav = 'kakao';
   let rad = Number(lsGet(DK)); if (RADS.indexOf(rad) < 0) rad = 5;
   { const c = jget(CK); if (c) D = { f: c.f || null, r: c.r || null, st: null, at: c.at || 0 }; }
@@ -84,7 +87,8 @@
     });
     /* 후보: 직선으로 반경의 1.4배 안에서 싼 25곳 → 도로 거리를 받아 와서 도로 기준 반경으로 다시 거른다.
        도로 거리를 못 받았으면 직선거리로 대신하고 화면에 「직선」이라고 적는다. */
-    const cand = all.filter(x => x.d <= rad * 1.4).sort((a, b) => a.p - b.p || a.d - b.d).slice(0, 25);
+    const pool = favOnly ? all.filter(x => fav[x.s.id]) : all;
+    const cand = pool.filter(x => x.d <= rad * 1.4).sort((a, b) => a.p - b.p || a.d - b.d).slice(0, 25);
     const need = cand.filter(x => !road[x.s.id]).map(x => x.s);
     cand.forEach(x => { const r = road[x.s.id]; x.dd = r ? r.d : x.d; x.mm = r ? r.m : 0; x.straight = !r; });
     const within = cand.filter(x => x.dd <= rad).sort((a, b) => a.p - b.p || a.dd - b.dd);
@@ -156,7 +160,7 @@
     let title = '', b = '';
     if (n && n.best) {
       title = '내 주변 최저 ' + typeName(tab) + ' ' + won(n.best.p) + '원/L';
-      b = badge(String(n.best.s.n || '주유소') + ' · ' + (n.best.straight ? '직선 ' : '') + km1(n.best.dd)) + stBadge() + (pos.live ? '' : badge('마지막 위치', 'off'));
+      b = badge((fav[n.best.s.id] ? '★ ' : '') + String(n.best.s.n || '주유소') + ' · ' + (n.best.straight ? '직선 ' : '') + km1(n.best.dd)) + (favOnly ? badge('내 카드 되는 곳만') : '') + stBadge() + (pos.live ? '' : badge('마지막 위치', 'off'));
     } else {
       const d = price('diesel'), g = price('gasoline');
       if (d || g) {
@@ -190,8 +194,11 @@
     $('#hFuelLoc').disabled = busy;
     $('#hFuelRad').innerHTML = RADS.map(r => '<button type="button" data-rad="' + r + '" aria-pressed="' + (r === rad) + '">' + r + 'km</button>').join('');
     $('#hFuelNav').innerHTML = '<span class="hfnl">길찾기 앱</span>' + NAVS.map(v => '<button type="button" data-nav="' + v[0] + '" aria-pressed="' + (v[0] === nav) + '">' + v[1] + '</button>').join('');
+    $('#hFuelFavBtn').innerHTML = '★ 내 카드 되는 곳만 보기' + (favN() ? ' (' + favN() + ')' : '');
+    $('#hFuelFavBtn').setAttribute('aria-pressed', String(favOnly));
     const show = !!(n && n.best);
     $('#hFuelRad').hidden = !pos || !stations().length;
+    $('#hFuelFavBtn').hidden = !pos || !stations().length;
     $('#hFuelNav').hidden = !show;
     $('#hFuelNB').hidden = !show; $('#hFuelSave').hidden = !show; $('#hFuelNear').querySelector('.hfl').hidden = !show;
     list.innerHTML = '';
@@ -202,17 +209,18 @@
     $('#hFuelLoc').hidden = false;
     if (!pos) return;
     if (!show) {
-      list.innerHTML = '<p class="hfn">' + (n && !n.covered ? '이 지역은 아직 주유소 자료가 없어요. 오피넷에서 찾아보세요.' : '도로 기준 ' + rad + 'km 안에 ' + typeName(tab) + ' 주유소가 없어요. 거리를 넓혀 보세요.') + '</p>';
+      list.innerHTML = '<p class="hfn">' + (favOnly && n && n.covered ? '★로 표시한 주유소가 도로 기준 ' + rad + 'km 안에 없어요. 위 버튼을 눌러 전체 목록으로 돌아가서, 내 카드가 되는 주유소의 ☆를 눌러 표시해 보세요.' : n && !n.covered ? '이 지역은 아직 주유소 자료가 없어요. 오피넷에서 찾아보세요.' : '도로 기준 ' + rad + 'km 안에 ' + typeName(tab) + ' 주유소가 없어요. 거리를 넓혀 보세요.') + '</p>';
       return;
     }
     const best = n.best;
     $('#hFuelNB').innerHTML = '<small>가장 싼 곳 · ' + esc(typeName(tab)) + '</small><b>' + won(best.p) + '<u>원/L</u></b><em>' + esc(best.s.n || '주유소') + ' · ' + (best.straight ? '직선 ' : '도로 ') + km1(best.dd) + mins(best.mm) + (n.within.length > 1 && n.avg - best.p >= 1 ? ' · 평균보다 ' + won(n.avg - best.p) + '원 싸요' : '') + '</em>';
     if (!$('#hFuelL').value) $('#hFuelL').value = lsGet(LK);
     saveCalc(n);
-    list.innerHTML = '<h3 class="hfh">' + rad + 'km 이내 · 싼 순 (' + n.within.length + '곳)' + (n.waiting ? ' · 도로 거리 계산 중…' : '') + '</h3>' + n.within.slice(0, 12).map((x, i) =>
+    list.innerHTML = '<h3 class="hfh">' + rad + 'km 이내 · ' + (favOnly ? '★ 내 카드 되는 곳 · ' : '') + '싼 순 (' + n.within.length + '곳)' + (n.waiting ? ' · 도로 거리 계산 중…' : '') + '</h3>' + n.within.slice(0, 12).map((x, i) =>
+      '<div class="hnw"><button type="button" class="hstar' + (fav[x.s.id] ? ' on' : '') + '" data-star="' + esc(x.s.id) + '" aria-pressed="' + !!fav[x.s.id] + '" aria-label="' + esc(x.s.n || '주유소') + ' 내 카드 되는 곳 표시">' + (fav[x.s.id] ? '★' : '☆') + '</button>' +
       '<button type="button" class="hns' + (i === 0 ? ' top' : '') + '" data-go="' + i + '"><span class="hfk">' + (i + 1) + '</span>' +
       '<span class="hnm"><b>' + esc(x.s.n || '주유소') + '</b><small>' + esc(x.s.b || '') + (x.s.b ? ' · ' : '') + (x.straight ? '직선 ' : '도로 ') + km1(x.dd) + mins(x.mm) + '</small></span>' +
-      '<span class="hfp">' + won(x.p) + '</span><span class="hgo">길찾기</span></button>').join('');
+      '<span class="hfp">' + won(x.p) + '</span><span class="hgo">길찾기</span></button></div>').join('');
   }
   function saveCalc(n) {
     n = n || near();
@@ -323,9 +331,12 @@
   $('#hFuelBtn').addEventListener('click', () => setOpen(!open));
   $('#hFuelFind').addEventListener('click', find);
   $('#hFuelLoc').addEventListener('click', locate);
+  $('#hFuelFavBtn').addEventListener('click', () => { favOnly = !favOnly; lsSet(FK + 'On', favOnly ? '1' : ''); paint(); });
   root.addEventListener('click', e => {
     const t = e.target.closest('[data-ft]');
     if (t) { tab = t.dataset.ft; lsSet(TK, tab); paint(); return; }
+    const sb = e.target.closest('[data-star]');
+    if (sb) { const id = sb.dataset.star; if (fav[id]) delete fav[id]; else fav[id] = 1; lsSet(FK, JSON.stringify(fav)); paint(); return; }
     const d = e.target.closest('[data-rad]');
     if (d) { rad = +d.dataset.rad; lsSet(DK, String(rad)); paint(); return; }
     const v = e.target.closest('[data-nav]');
