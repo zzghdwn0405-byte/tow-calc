@@ -585,6 +585,8 @@
       try { const b = await toBlob(cv, 'image/png'); if (g === gen && cvState === 'bill') pre = { g, b }; } catch (e) {}
     }, 500);
   }
+  let lastTot = null;
+  const replayPv = c => { const b = panel && $('#pvbox', panel); if (!b) return; b.classList.remove('fade', 'flash'); void b.offsetWidth; b.classList.add(c); };
   let cvState = '';   // cv 에 지금 최신 계산서가 그려져 있으면 'bill' — PDF·인쇄 때 같은 그림을 또 그리지 않으려고
   function sumSync() {
     const el = panel && $('#docSum', panel); if (!el) return;
@@ -594,6 +596,8 @@
       el.innerHTML = '<span><b></b><small></small></span><strong></strong>';
       $('b', el).textContent = top; $('small', el).textContent = [M.tierName, ...sur].filter(Boolean).join(' · ');
       $('strong', el).textContent = num(M.r.total) + '원';
+      if (lastTot !== null && lastTot !== M.r.total) replayPv('flash');   // 합계가 바뀌면 미리보기 틀에 옅은 하이라이트
+      lastTot = M.r.total;
     } catch (e) { el.innerHTML = ''; }
   }
   function paint() {
@@ -685,7 +689,7 @@
       const cb = e.target.closest('#docColor [data-color]');
       if (cb) { try { localStorage.setItem('tc.docColor', cb.dataset.color); } catch (er) {} syncPaper(); return; }
       const vb = e.target.closest('#docTabs [data-view]');
-      if (vb) { view = vb.dataset.view; syncView(); paint(); }
+      if (vb) { view = vb.dataset.view; syncView(); paint(); replayPv('fade'); }
     });
     syncPaper();
     $('#docSave', panel).addEventListener('click', e => busy(e.currentTarget, '저장 중…', saveOnly));
@@ -724,7 +728,7 @@
   function open() {
     if (!panel) build();
     if (!P.date) { P.date = today(); save(); }
-    sync();
+    sync(); lastTot = null;
     const g4 = $('[data-g="g4"]', panel);
     g4.open = !(P.sName && P.sReg && P.sTel) ? true : g4.open;   // 공급자 정보가 비어 있으면 처음에 펼쳐 둔다
     panel.hidden = false;

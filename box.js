@@ -81,15 +81,16 @@
       + '<p class="hint pho-t"></p>'
       + '<input type="file" accept="image/*" multiple hidden data-i="add"><input type="file" accept="image/*" capture="environment" hidden data-i="cam"></div>';
     const g = $('.pho-g', host), n = $('.pho-n', host), t = $('.pho-t', host), off = new Set(), urls = [];
-    let items = [];
+    let items = [], seenIds = null;
     const clearUrls = () => { urls.splice(0).forEach(u => URL.revokeObjectURL(u)); };
     async function render() {
       clearUrls();
       try { items = await phAll(getDoc()); } catch (e) { items = []; }
       g.innerHTML = '';
+      const prev = seenIds; seenIds = new Set(items.map(r => r.id));   // 새로 붙인 사진만 톡 나타나게 한다(처음 그릴 때는 그대로)
       items.forEach(r => {
         const u = URL.createObjectURL(r.th || r.blob); urls.push(u);
-        const c = document.createElement('div'); c.className = 'pho-c'; c.dataset.id = r.id;
+        const c = document.createElement('div'); c.className = 'pho-c' + (prev && !prev.has(r.id) ? ' pho-new' : ''); c.dataset.id = r.id;
         c.innerHTML = '<button type="button" class="pho-s" aria-label="보낼 사진 선택" aria-pressed="' + (off.has(r.id) ? 'false' : 'true') + '"><img alt="현장 사진"></button><button type="button" class="pho-x" aria-label="사진 지우기">×</button>';
         $('img', c).src = u; g.appendChild(c);
       });

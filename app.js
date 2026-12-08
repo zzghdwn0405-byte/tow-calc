@@ -218,7 +218,7 @@
     const rareOn = F.SURCHARGES.filter(s => s.hazard && sel[s.id]).length;
     if (rareOn) $('#rareSur').open = true;
     $('#rareCnt').textContent = rareOn ? rareOn + '개 선택' : '';
-    $('#total').textContent = r.total.toLocaleString('ko-KR');
+    setTotal(r.total);
     const sub = $('#plateSub');
     if (r.need) { sub.textContent = r.need; sub.className = 'warn'; }
     else {
@@ -375,8 +375,28 @@
   }
   let tt = 0;
   function toast(msg) {
-    const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+    const el = $('#toast'); el.textContent = msg;
+    el.classList.toggle('ok', !/못|않|먼저|없|오류|실패|바뀌어/.test(msg));   // 잘 끝난 알림에만 체크 표시
+    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
     clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+
+  /* 합계 금액 — 바뀌면 숫자가 올라가고(0.36초) 금액 줄이 톡 커졌다 돌아온다. 움직임 줄이기·화면에 안 보일 때는 바로 바꾼다 */
+  let totCur = null, totShow = 0, totRaf = 0;
+  function setTotal(n) {
+    const el = $('#total'), pl = $('.pl-amt'), put = v => { totShow = v; el.textContent = Math.round(v).toLocaleString('ko-KR'); };
+    cancelAnimationFrame(totRaf);
+    const first = totCur === null, from = totShow; totCur = n;
+    const still = first || from === n || !el.offsetParent || (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
+    if (still) { put(n); $('#plate').removeAttribute('aria-busy'); return; }
+    if (pl) { pl.classList.remove('pulse'); void pl.offsetWidth; pl.classList.add('pulse'); }
+    $('#plate').setAttribute('aria-busy', 'true');   // 올라가는 동안에는 숫자를 읽어 주지 않고 끝난 뒤 한 번만
+    const t0 = performance.now(), D = 360;
+    (function step(t) {
+      const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      put(from + (n - from) * e);
+      if (p < 1) totRaf = requestAnimationFrame(step); else { put(n); $('#plate').removeAttribute('aria-busy'); }
+    })(t0);
   }
 
   window.TowApp = { result: calcAll, state: S, km: kmNum, toast, reset: resetAll, smsHref, summaryText };
