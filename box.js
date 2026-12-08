@@ -1,5 +1,5 @@
 /* 내 서류함 — 서명받은 구난동의서와 보낸 표준계산서를 이 폰(IndexedDB)에 이미지로 남겨 두고,
-   차량번호·이름으로 찾아 다시 보내거나(스캔본·PDF·문자) 인쇄·삭제한다. 서버로는 아무것도 보내지 않는다. */
+   차량번호·이름으로 찾아 다시 보내거나(스캔본·PDF) 인쇄·삭제한다. 서버로는 아무것도 보내지 않는다. */
 (function () {
   'use strict';
   const A = window.TowApp, D = window.TowDoc;
@@ -182,7 +182,7 @@
         <label class="fld srch" for="bxQ"><span class="fi"><input id="bxQ" type="search" placeholder="차량번호·이름·연락처로 찾기" autocomplete="off"></span></label>
         <div class="pick" id="bxFilter" role="group" aria-label="종류"><button type="button" data-f="all" aria-pressed="true">전체</button><button type="button" data-f="consent" aria-pressed="false">구난동의서</button><button type="button" data-f="bill" aria-pressed="false">표준계산서</button><button type="button" data-f="unpaid" aria-pressed="false">미입금</button></div>
         <details class="dg" id="bxRange"><summary>기간으로 찾기</summary><div class="dfs"><label class="fld" for="bxFrom"><span class="fl">시작일</span><span class="fi"><input id="bxFrom" type="date"></span></label><label class="fld" for="bxTo"><span class="fl">끝일</span><span class="fi"><input id="bxTo" type="date"></span></label></div></details>
-        <button type="button" class="btn ghost bxbtn" id="bxMgr">보험담당자 <small>이름·번호를 저장해 두고 문자로 바로 보내요</small></button>
+        <button type="button" class="btn ghost bxbtn" id="bxMgr">보험담당자 <small>담당자 이름·번호를 저장해 두는 주소록</small></button>
         <p class="bxsum" id="bxSum" hidden></p>
         <div class="bxlist" id="bxList"></div>
         <button type="button" class="btn ghost bxbtn" id="bxCsv" hidden>엑셀로 저장 <small>지금 보이는 목록을 CSV 파일로</small></button>
@@ -202,8 +202,7 @@
           <div id="bxPho" hidden></div>
           <button type="button" class="btn bxbtn" id="bxPay" hidden>입금 처리</button>
           <button type="button" class="btn ghost bxbtn" id="bxTaxOne" hidden>이 계산서만 세무 자료로 <small>한 건만 골라서 엑셀·홈택스 양식으로</small></button>
-          <button type="button" class="btn bxbtn" id="bxMgSend" hidden>보험담당자에게 보내기 <small>저장해 둔 담당자 번호로 문자·스캔본을 바로</small></button>
-          <button type="button" class="btn ghost bxbtn" id="bxSms">고객에게 문자 보내기 <small>내역을 글자로 (이미지는 안 가요)</small></button>
+          <button type="button" class="btn bxbtn" id="bxMgSend" hidden>담당자에게 파일전송</button>
           <button type="button" class="dclear" id="bxDel">이 서류 지우기</button></div></div>
       <footer class="dact"><button type="button" class="btn" id="bxSend">스캔본 보내기</button><button type="button" class="btn ghost" id="bxPdf">PDF</button><button type="button" class="btn ghost" id="bxPrint">인쇄</button></footer>`;
     document.body.appendChild(view);
@@ -226,11 +225,6 @@
     $('#bxSend', view).addEventListener('click', () => send('png'));
     $('#bxPdf', view).addEventListener('click', () => send('pdf'));
     $('#bxPrint', view).addEventListener('click', doPrint);
-    $('#bxSms', view).addEventListener('click', () => {
-      if (!cur) return;
-      const a = document.createElement('a'); a.href = 'sms:' + String(cur.phone || '').replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(cur.text || textOf(cur));
-      document.body.appendChild(a); a.click(); a.remove();
-    });
     $('#bxMgr', panel).addEventListener('click', () => openMg('manage'));
     $('#bxMgSend', view).addEventListener('click', () => { if (cur) openMg('pick'); });
     $('#bxTaxOne', view).addEventListener('click', () => { if (cur && window.TowTax) TowTax.open({ ids: [cur.id] }); });
@@ -393,7 +387,7 @@
     const a = mgGet(), pick = mgMode === 'pick', ins = cur && cur.insurer ? String(cur.insurer).replace(/\s/g, '') : '';
     if (pick && ins) a.sort((x, y) => (String(y.insurer || '').replace(/\s/g, '') === ins) - (String(x.insurer || '').replace(/\s/g, '') === ins));
     $('#mgT', mg).textContent = pick ? '담당자 선택' : '보험담당자';
-    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르고, 보낼 것을 확인한 뒤 「보내기」를 누르세요. 공유창에서 카카오톡이나 문자 앱을 고르면 돼요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 문자로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
+    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르고, 보낼 것을 확인한 뒤 「보내기」를 누르세요. 공유창에서 카카오톡이나 문자 앱을 고르면 돼요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 「담당자에게 파일전송」으로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
     $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}" aria-pressed="${pick && m.id === mgSel}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span>${pick && m.id === mgSel ? '<span class="mgck" aria-hidden="true">✓</span>' : ''}</button>`).join('')
       : '<p class="rempty">아직 저장한 담당자가 없어요. 위의 「담당자 추가」로 만들어 주세요.</p>';
     $('#mgWhat', mg).hidden = !pick;
