@@ -10,6 +10,7 @@
   function show(v) {
     cur = v;
     $('#home').hidden = v !== 'home';
+    if (v !== 'home') closeGear();
     $('#main').hidden = v !== 'calc';
     $('#dock').hidden = v !== 'calc';
     $('#homeBtn').hidden = v === 'home';
@@ -31,17 +32,70 @@
     return (r && r.total > 0) || !!(D && D.P && D.P.carNo) || !!(C && C.sig);
   };
 
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const DAY = ['일', '월', '화', '수', '목', '금', '토'];
+  const md = ts => { const d = new Date(ts); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+  /* 최근 서류 한 줄 — 왼쪽에 차량번호·보험사·날짜, 오른쪽에 금액 */
+  const recentRow = m => '<button type="button" class="hr2" data-id="' + esc(m.id) + '"><span class="hr2m"><b>' + esc(m.carNo || '차량번호 없음') + '</b><small>' +
+    [m.insurer || m.name, md(m.ts), m.type === 'consent' ? '동의서' : (m.paid ? '입금완료' : '미입금')].filter(Boolean).map(esc).join(' · ') +
+    '</small></span><span class="hr2a ' + (m.type === 'bill' && !m.paid ? 'un' : '') + '">' + num(m.total) + '원</span></button>';
+
   async function renderHome() {
-    const r = A.result();
+    const r = A.result(), now = new Date();
+    $('#hDate').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + DAY[now.getDay()] + '요일';
     $('#hCalcT').textContent = r.total > 0 ? '계산 이어서 하기' : '견인비 계산하기';
-    $('#hCalcSub').textContent = r.total > 0 ? '지금 ' + num(r.total) + '원 (부가세 포함)' : '차량·거리를 고르면 바로 계산돼요';
+    const sub = $('#hCalcSub');
+    sub.hidden = !(r.total > 0);
+    sub.textContent = r.total > 0 ? '지금 ' + num(r.total) + '원 (부가세 포함)' : '';
     $('#hNew').hidden = !inProgress();
     if (!window.TowBox) return;
     const items = await TowBox.list();
     $('#hBoxSub').textContent = items.length ? items.length + '건 저장됨' : '서명받은 서류가 여기에 쌓여요';
     const box = $('#hRecent');
     box.hidden = !items.length;
-    $('#hRecentList').innerHTML = items.slice(0, 3).map(TowBox.itemHtml).join('');
+    $('#hRecentList').innerHTML = items.slice(0, 3).map(recentRow).join('');
+    /* 이번 달 정산 = 이번 달에 만든 계산서 중 입금 완료만 */
+    const m0 = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const bills = items.filter(m => m.type === 'bill' && m.ts >= m0);
+    const paid = bills.filter(m => m.paid), un = bills.filter(m => !m.paid);
+    $('#hSumN').textContent = num(paid.reduce((t, m) => t + m.total, 0));
+    $('#hSumS').innerHTML = paid.length ? '입금 완료 <b>' + paid.length + '건</b> · ' + (now.getMonth() + 1) + '월 1일~오늘' : '이번 달 입금 완료된 계산서가 아직 없어요';
+    if (un.length) $('#hSumS').innerHTML += '<br>미입금 <b>' + un.length + '건</b> · ' + num(un.reduce((t, m) => t + m.total, 0)) + '원';
+  }
+
+  /* 설정 시트 — 회사 정보 · 앱 정보 · 사용법 · 화면 밝기 · 업데이트 내역 */
+  let gear = null;
+  function closeGear() { if (gear) { gear.hidden = true; document.documentElement.classList.remove('hg-open'); } }
+  function openGear() {
+    if (!gear) {
+      gear = document.createElement('div');
+      gear.className = 'hgs'; gear.hidden = true;
+      gear.setAttribute('role', 'dialog'); gear.setAttribute('aria-modal', 'true'); gear.setAttribute('aria-label', '설정');
+      gear.innerHTML = '<div class="hgs-back" data-x></div><div class="hgs-card"><i class="hgs-bar" aria-hidden="true"></i>' +
+        '<button type="button" data-a="setup">회사 정보<small>영수증·계산서에 들어가는 우리 회사 정보</small></button>' +
+        '<button type="button" data-a="about">앱 정보 · 유의사항</button>' +
+        '<button type="button" data-a="tour">사용법 보기</button>' +
+        '<button type="button" data-a="theme">화면 밝기 바꾸기<small id="hgsTheme"></small></button>' +
+        '<button type="button" data-a="ver">업데이트 내역<small id="hgsVer"></small></button>' +
+        '<button type="button" class="hgs-close" data-x>닫기</button></div>';
+      document.body.appendChild(gear);
+      gear.addEventListener('click', e => {
+        if (e.target.closest('[data-x]')) { closeGear(); return; }
+        const b = e.target.closest('[data-a]'); if (!b) return;
+        const a = b.dataset.a;
+        closeGear();
+        if (a === 'setup') { if (window.TowSetup) TowSetup.open('setup'); }
+        else if (a === 'about') { if (window.TowSetup) TowSetup.open('about'); }
+        else if (a === 'tour') { const t = $('#tourBtn'); if (t) t.click(); }
+        else if (a === 'theme') { const t = $('#themeBtn'); if (t) t.click(); }
+        else if (a === 'ver') { if (window.WhatsNew) WhatsNew.history(); }
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && gear && !gear.hidden) closeGear(); });
+    }
+    $('#hgsTheme').textContent = document.documentElement.getAttribute('data-theme') === 'dark' ? '지금 어두운 화면' : '지금 밝은 화면';
+    const v = $('#ver'); $('#hgsVer').textContent = v ? '지금 버전 ' + v.textContent : '';
+    gear.hidden = false; document.documentElement.classList.add('hg-open');
+    const f = gear.querySelector('[data-a]'); if (f) f.focus();
   }
 
   function bind() {
@@ -51,11 +105,10 @@
     $('#hDoc').addEventListener('click', () => { if (D) D.open(); });
     $('#hBox').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
     $('#hMore').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
-    $('#hSetup').addEventListener('click', () => { if (window.TowSetup) TowSetup.open('setup'); });
-    $('#hAbout').addEventListener('click', () => { if (window.TowSetup) TowSetup.open('about'); });
+    $('#hGear').addEventListener('click', openGear);
     $('#hTax').addEventListener('click', () => { if (window.TowTax) TowTax.open(); });
     $('#hCt').addEventListener('click', () => { if (window.TowContacts) TowContacts.open(); });
-    $('#hRecentList').addEventListener('click', e => { const b = e.target.closest('.bxit'); if (b && window.TowBox) TowBox.openView(b.dataset.id); });
+    $('#hRecentList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && window.TowBox) TowBox.openView(b.dataset.id); });
     let t = 0;
     const nb = $('#hNew');
     nb.addEventListener('click', () => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-ver" content="v8">
+<meta name="app-ver" content="v9">
 <title>견인비 계산기 — 구난형 특수자동차 운임·요금</title>
 <meta name="description" content="국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행) 기준 견인비 계산기">
 <meta name="theme-color" content="#F2F3EF">
@@ -35,14 +35,12 @@
 </header>
 
 <main class="home" id="home" aria-label="홈">
-  <button type="button" class="hbig" id="hCalc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg><span class="ht"><b id="hCalcT">견인비 계산하기</b><small id="hCalcSub">차량·거리를 고르면 바로 계산돼요</small></span></button>
-  <div class="hrow">
-    <button type="button" class="hbtn" id="hCs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c3-1 4.6-5.2 6.4-9 1-2.2 2.3-1.5 1.6.6-.8 2.4-.9 4.7.9 3.6 1.5-.9 2.2-3.4 3.6-3.6 1.2-.2.6 3 1.7 3.4 1 .4 2.2-.7 3.4-1.8"/></svg><b>구난동의서</b><small>운송 전 고객 서명</small></button>
-    <button type="button" class="hbtn" id="hDoc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><b>표준계산서</b><small>보내기 · 인쇄</small></button>
-    <button type="button" class="hbtn" id="hBox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h17v11.5h-17Z"/><path d="M3.5 8 5.5 4h13l2 4M9.5 12.5h5"/></svg><b>내 서류함</b><small id="hBoxSub">서명받은 서류가 여기에 쌓여요</small></button>
-    <button type="button" class="hbtn" id="hCt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg><b>보험사 연락처</b><small>눌러서 바로 전화</small></button>
+  <div class="hhead"><span class="hdate" id="hDate"></span><button type="button" class="hgear" id="hGear" aria-label="설정" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 13.5a7.7 7.7 0 0 0 0-3l1.9-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5a7.6 7.6 0 0 0-2.6 1.5l-2.3-.9-2 3.4 1.9 1.5a7.7 7.7 0 0 0 0 3l-1.9 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.3.9 2-3.4Z"/></svg></button></div>
+  <section class="hsum" aria-label="이번 달 정산"><p class="hsl">이번 달 정산</p><p class="hsn"><b id="hSumN">0</b><span>원</span></p><p class="hss" id="hSumS"></p></section>
+  <div class="hcard hflow" role="group" aria-label="서류 만들기 순서">
+    <button type="button" class="hrw" id="hCs"><i class="hno" aria-hidden="true">①</i><span class="hrt"><b>동의서 받기</b><small>출발 전 · 고객 서명</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="hrw" id="hDoc"><i class="hno" aria-hidden="true">②</i><span class="hrt"><b>계산서 만들기</b><small>작업 후 · 보내기 · 인쇄</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   </div>
-  <button type="button" class="hbtn htax" id="hTax"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6Z"/><path d="M9 11h6M9 14.5h6M9 18h3.5"/></svg><b>세무 자료</b><small>홈택스·세무사에 보낼 엑셀을 만들어요</small></button>
   <section class="hwx" id="hWx" aria-label="날씨와 기상특보" hidden>
     <button type="button" class="hwsum" id="hWxBtn" aria-expanded="false" aria-controls="hWxBody">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 .5 9.5Z"/></svg>
@@ -58,12 +56,17 @@
       <a class="hwlink" href="https://www.weather.go.kr/" target="_blank" rel="noopener">기상청 날씨누리에서 직접 확인</a>
     </div>
   </section>
+  <div class="hcard hlist">
+    <button type="button" class="hrw" id="hBox"><span class="hic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h17v11.5h-17Z"/><path d="M3.5 8 5.5 4h13l2 4M9.5 12.5h5"/></svg></span><span class="hrt"><b>내 서류함</b><small id="hBoxSub">서명받은 서류가 여기에 쌓여요</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="hrw" id="hTax"><span class="hic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6Z"/><path d="M9 11h6M9 14.5h6M9 18h3.5"/></svg></span><span class="hrt"><b>세무 자료</b><small>홈택스·세무사에 보낼 엑셀</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+    <button type="button" class="hrw" id="hCt"><span class="hic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg></span><span class="hrt"><b>보험사 연락처</b><small>눌러서 바로 전화</small></span><svg class="hchev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+  </div>
   <section class="hrecent" id="hRecent" hidden>
     <div class="hrh"><h2>최근 서류</h2><button type="button" class="hmore" id="hMore">전체 보기</button></div>
-    <div class="bxlist" id="hRecentList"></div>
+    <div class="hrlist" id="hRecentList"></div>
   </section>
   <button type="button" class="dclear hnew" id="hNew" hidden>새 건 시작</button>
-  <div class="hfoot"><button type="button" id="hSetup">회사 정보</button><button type="button" id="hAbout">앱 정보 · 유의사항</button></div>
+  <div class="hcta"><button type="button" id="hCalc"><b id="hCalcT">견인비 계산하기</b><small id="hCalcSub" hidden></small></button></div>
 </main>
 
 <main class="cols" id="main" hidden>
