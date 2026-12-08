@@ -384,7 +384,7 @@
     });
     $('#mgFoot', mg).addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'mgSave') saveMg(); else if (b.id === 'mgSms') mgSms(); else if (b.id === 'mgSend') mgSend(); else if (b.id === 'mgCopy') mgCopy();
+      if (b.id === 'mgSave') saveMg(); else if (b.id === 'mgSend') mgSend();
     });
     mg.addEventListener('keydown', e => { if (e.key === 'Escape') closeMg(); });
   }
@@ -397,7 +397,7 @@
     $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}" aria-pressed="${pick && m.id === mgSel}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span>${pick && m.id === mgSel ? '<span class="mgck" aria-hidden="true">✓</span>' : ''}</button>`).join('')
       : '<p class="rempty">아직 저장한 담당자가 없어요. 위의 「담당자 추가」로 만들어 주세요.</p>';
     $('#mgWhat', mg).hidden = !pick;
-    if (pick) { const ok = !!a.find(m => m.id === mgSel), sel = a.find(m => m.id === mgSel), hasNo = ok && sel && telOf(sel.mobile); foot(`<button type="button" class="btn" id="mgSend"${ok ? '' : ' disabled'}>보내기</button><button type="button" class="btn ghost" id="mgCopy"${hasNo ? '' : ' disabled'}>번호 복사</button><button type="button" class="btn ghost" id="mgSms"${hasNo ? '' : ' disabled'}>글자만 문자로</button>`, ''); }
+    if (pick) { const ok = !!a.find(m => m.id === mgSel); foot(`<button type="button" class="btn" id="mgSend"${ok ? '' : ' disabled'}>보내기</button>`, 'one'); }
     else foot('');
   }
   function showMgList() { mgEdit = null; $('#mgEditV', mg).hidden = true; $('#mgListV', mg).hidden = false; paintMg(); }
@@ -440,16 +440,6 @@
     } catch (e) { if (!e || e.name !== 'AbortError') { er.textContent = '연락처를 열지 못했어요. 직접 적어 주세요.'; er.hidden = false; } }
   }
   const mgCur = () => mgGet().find(x => x.id === mgSel);
-  function mgSms() {
-    const m = mgCur(); if (!m || !cur) return;
-    const t = telOf(m.mobile); if (!t) { A.toast('휴대폰 번호가 없어요'); return; }
-    const a = document.createElement('a'); a.href = 'sms:' + t + '?body=' + encodeURIComponent(cur.text || textOf(cur));
-    document.body.appendChild(a); a.click(); a.remove();
-  }
-  async function mgCopy() {
-    const m = mgCur(); if (!m) return;
-    try { await navigator.clipboard.writeText(m.mobile || m.tel || m.fax || ''); A.toast('번호를 복사했습니다'); } catch (e) { A.toast('복사하지 못했어요. 번호를 직접 눌러 적어 주세요: ' + (m.mobile || m.tel || '')); }
-  }
   async function mgSend() {
     const m = mgCur(); if (!m || !cur) return;
     const withBill = $('#mgBill', mg).getAttribute('aria-pressed') === 'true';
