@@ -20,6 +20,6 @@ window.TC_BRAND = {
   licenseId: '',
   support: '',
   geo: 'kr',
-  weatherApi: '',
+  weatherApi: 'https://tc-weather.zzghdwn0405.workers.dev',
   kakaoKey: '4c211b46db7ad1e02e52e1133b6509b9'
 };
