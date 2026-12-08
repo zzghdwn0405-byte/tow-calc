@@ -130,12 +130,13 @@
       return out;
     };
     const check = (x, y, col) => { c.strokeStyle = col; c.lineWidth = 3.6; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 7, y + 8); c.lineTo(x + 20, y - 9); c.stroke(); c.lineCap = 'butt'; };
-    // 선택 칩 — 선택: ✓ + 진한 테두리 + 굵은 글씨 / 선택 안 됨: 연회색
+    // 선택 칩 — 체크해도 안 해도 크기·글씨 굵기가 똑같다. 선택: ✓ + 진한 테두리 / 선택 안 됨: 연회색 + 빈 동그라미
     const chip = (x, y, label, on) => {
-      const h = 46, pad = 18, sz = 27, wt = on ? 800 : 500, cw = on ? 30 : 0, w = mw(label, sz, wt) + pad * 2 + cw;
+      const h = 46, pad = 18, sz = 27, wt = 700, cw = 30, w = mw(label, sz, wt) + pad * 2 + cw;
       if (on) box(x, y - h / 2, w, h, 23, bw ? '#fff' : TINT, INK, 3);
       else box(x, y - h / 2, w, h, 23, bw ? '#EFEFEF' : '#F2F4F6', null);
       if (on) check(x + pad - 2, y + 1, ACC);
+      else { c.save(); c.strokeStyle = MUTE; c.lineWidth = 2.6; c.beginPath(); c.arc(x + pad + 8, y, 9, 0, Math.PI * 2); c.stroke(); c.restore(); }
       tx(label, x + pad + cw, y + 1, { size: sz, w: wt, color: on ? INK : MUTE });
       return w;
     };
@@ -757,6 +758,10 @@
     try { ok = await TowBox.saveBill(cv); } catch (e) { ok = false; }
     if (phui) phui.render();
     A.toast(ok ? '서류함에 저장했습니다' : '저장할 내용이 없어요. 차량번호나 금액을 먼저 넣어 주세요');
+    if (!ok) return;
+    // 저장했으면 처음(홈) 화면으로 — 계산 화면에서 열었으면 서류 화면과 계산 화면을 함께 닫는다
+    const fromCalc = window.TowNav && TowNav.view() === 'calc';
+    if (fromCalc && history.state && history.state.doc) history.go(-2); else close();
   }
   /* 계산 화면의 「이미지로 보내기」에서 부른다 — 표준계산서 패널을 열지 않고 같은 양식 이미지를 만든다 */
   async function scan(share) {
