@@ -10,6 +10,8 @@
               ※ 내 계정의 키를 여러 구매자에게 같이 쓰게 하지 말 것(카카오 약관·한도 공유). 판매본은 구매자가 자기 키를
                 앱의 「회사 정보」에서 직접 넣게 하거나 geo:'off' 로 판다.
               kakaoKey 가 비어 있으면 버튼은 보이지 않는다(배포할 때 키를 채워 넣는다).
+   fuelApi : 홈 「유가」 카드의 주변 주유소 중계기 주소(tools/opinet_worker.js 를 Cloudflare Worker 로 올린 주소, 끝에 / 없이). 비우면 전국·시·도 평균만 보이고
+             (driver-30s 의 stations.json 이 있으면 그 자료로 주변 주유소를 보여 준다). 오피넷 인증키는 Worker 에만 둔다.
    geoKeyInput : true 이면(판매본 — 구매자별 키) kakaoKey 가 비어 있을 때 「회사 정보」에 키 입력칸이 나온다. 시범·직원용은 쓰지 않는다. */
 window.TC_BRAND = {
   edition: 'own',
@@ -18,5 +20,6 @@ window.TC_BRAND = {
   licenseId: '',
   support: '',
   geo: 'kr',
+  fuelApi: '',
   kakaoKey: '4c211b46db7ad1e02e52e1133b6509b9'
 };

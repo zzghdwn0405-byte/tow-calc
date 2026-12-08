@@ -11,6 +11,7 @@
   const root = document.getElementById('hFuel');
   if (!root) return;
   if (B.fuel === false) { root.hidden = true; return; }
+  const API = String(B.fuelApi || '').replace(/\/+$/, '');          // 주변 주유소 중계기(tools/opinet_worker.js) 주소 — 있으면 전국 어디서든 내 위치 주변을 그때그때 받아 온다
   const BASE = B.fuelBase || 'https://zzghdwn0405-byte.github.io/driver-30s/data/';
   const $ = s => root.querySelector(s);
   const CK = 'tc.fuel', SK = 'tc.fuelSt', RK = 'tc.fuelRegion', EK = 'tc.fuelEff', PK = 'tc.fuelPos', TK = 'tc.fuelTab', NK = 'tc.fuelNav', DK = 'tc.fuelRad', LK = 'tc.fuelL';
@@ -37,7 +38,9 @@
   let rad = Number(lsGet(DK)); if (RADS.indexOf(rad) < 0) rad = 5;
   { const c = jget(CK); if (c) D = { f: c.f || null, r: c.r || null, st: null, at: c.at || 0 }; }
   { const c = jget(SK); if (c && Array.isArray(c.stations)) D.st = c; }
-  let pos = null, posErr = '', busy = false, perm = false;   // 위치: {la,lo,at,live}
+  let pos = null, posErr = '', busy = false, perm = false;
+  let liveKey = '', liveBusy = false, liveFail = false;               // 중계기에서 받아 온 위치(약 2km 칸)
+  let road = {}, roadAt = '', roadBusy = false, roadFail = false;   // 도로 거리 {주유소id: {d(km), m(분)}} — 내 위치가 바뀌면 비움   // 위치: {la,lo,at,live}
   { const c = jget(PK); if (c && isFinite(c.la) && isFinite(c.lo) && Date.now() - c.at < 24 * 3600e3) pos = { la: +c.la, lo: +c.lo, at: +c.at, live: false }; }
 
   /* ── 자료 정리: 평균 시세 ── */
@@ -79,10 +82,54 @@
       const p = num(s[k]);
       if (p) all.push({ s, p, d });
     });
-    const within = all.filter(x => x.d <= rad).sort((a, b) => a.p - b.p || a.d - b.d);
+    /* 후보: 직선으로 반경의 1.4배 안에서 싼 25곳 → 도로 거리를 받아 와서 도로 기준 반경으로 다시 거른다.
+       도로 거리를 못 받았으면 직선거리로 대신하고 화면에 「직선」이라고 적는다. */
+    const cand = all.filter(x => x.d <= rad * 1.4).sort((a, b) => a.p - b.p || a.d - b.d).slice(0, 25);
+    const need = cand.filter(x => !road[x.s.id]).map(x => x.s);
+    cand.forEach(x => { const r = road[x.s.id]; x.dd = r ? r.d : x.d; x.mm = r ? r.m : 0; x.straight = !r; });
+    const within = cand.filter(x => x.dd <= rad).sort((a, b) => a.p - b.p || a.dd - b.dd);
     const avg = within.length ? within.reduce((t, x) => t + x.p, 0) / within.length : 0;
-    return { within, avg, best: within[0] || null, covered: nearest <= 25 };
+    return { within, avg, best: within[0] || null, covered: nearest <= 25, need, waiting: need.length > 0 && !roadFail };
   }
+  function live() {
+    if (!API || !pos || liveBusy || liveFail) return;
+    const key = pos.la.toFixed(2) + ',' + pos.lo.toFixed(2);
+    if (liveKey === key) return;
+    liveBusy = true;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+    fetch(API + '/stations?lat=' + pos.la.toFixed(5) + '&lon=' + pos.lo.toFixed(5) + '&r=10', { signal: ctl.signal })
+      .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(j => {
+        if (!goodStations(j)) throw new Error('empty');
+        D.st = j; liveKey = key; online = true;
+        const txt = JSON.stringify(j); if (txt.length < 900000) lsSet(SK, txt);
+      })
+      .catch(() => { liveFail = true; })
+      .finally(() => { clearTimeout(t); liveBusy = false; paint(); });
+  }
+  /* 도로 거리 — 무료 길찾기 서비스(OSRM)에 내 위치 → 후보 주유소들을 한 번에 물어본다 */
+  function ensureRoad() {
+    if (!pos || roadBusy || roadFail) return;
+    const n = near(); if (!n || !n.need.length) return;
+    const key = pos.la.toFixed(3) + ',' + pos.lo.toFixed(3);
+    if (roadAt !== key) { road = {}; roadAt = key; roadFail = false; return ensureRoad(); }
+    const ids = n.need.slice(0, 40);
+    const coords = [pos.lo + ',' + pos.la].concat(ids.map(s => Number(s.lo) + ',' + Number(s.la))).join(';');
+    roadBusy = true;
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 9000);
+    fetch('https://router.project-osrm.org/table/v1/driving/' + coords + '?sources=0&annotations=distance,duration', { signal: ctl.signal })
+      .then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(j => {
+        const ds = j && j.distances && j.distances[0], ts = j && j.durations && j.durations[0];
+        if (!ds) throw new Error('no table');
+        ids.forEach((s, i) => { const m = ds[i + 1]; if (isFinite(m) && m != null) road[s.id] = { d: m / 1000, m: ts && isFinite(ts[i + 1]) ? ts[i + 1] / 60 : 0 }; else road[s.id] = null; });
+        // 길이 없는 곳(null)은 직선으로 두되 다시 묻지 않도록 표시
+        ids.forEach(s => { if (!road[s.id]) road[s.id] = { d: dist(pos.la, pos.lo, Number(s.la), Number(s.lo)) * 1.35, m: 0, est: true }; });
+      })
+      .catch(() => { roadFail = true; })
+      .finally(() => { clearTimeout(t); roadBusy = false; paint(); if (!roadFail) ensureRoad(); });
+  }
+  const mins = m => m > 0 ? ' · 약 ' + (m < 1.5 ? 1 : Math.round(m)) + '분' : '';
   const km1 = d => d < 0.95 ? Math.max(0.1, Math.round(d * 10) / 10).toFixed(1) + 'km' : d.toFixed(1) + 'km';
   const ago = at => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 2 ? '방금' : m < 60 ? m + '분 전' : Math.round(m / 60) + '시간 전'; };
   function go(st) {
@@ -109,7 +156,7 @@
     let title = '', b = '';
     if (n && n.best) {
       title = '내 주변 최저 ' + typeName(tab) + ' ' + won(n.best.p) + '원/L';
-      b = badge(String(n.best.s.n || '주유소') + ' · ' + km1(n.best.d)) + stBadge() + (pos.live ? '' : badge('마지막 위치', 'off'));
+      b = badge(String(n.best.s.n || '주유소') + ' · ' + (n.best.straight ? '직선 ' : '') + km1(n.best.dd)) + stBadge() + (pos.live ? '' : badge('마지막 위치', 'off'));
     } else {
       const d = price('diesel'), g = price('gasoline');
       if (d || g) {
@@ -129,6 +176,7 @@
   }
   function posLine() {
     if (busy) return '내 위치를 찾는 중이에요…';
+    if (liveBusy) return '내 주변 주유소 가격을 받는 중이에요…';
     if (posErr === 'denied') return '위치가 꺼져 있어요. 폰 설정에서 이 브라우저의 위치를 켜 주세요.';
     if (posErr === 'none') return '이 기기에서는 위치를 쓸 수 없어요.';
     if (posErr === 'fail') return '위치를 못 잡았어요. 하늘이 트인 곳에서 다시 눌러 주세요.';
@@ -147,20 +195,23 @@
     $('#hFuelNav').hidden = !show;
     $('#hFuelNB').hidden = !show; $('#hFuelSave').hidden = !show; $('#hFuelNear').querySelector('.hfl').hidden = !show;
     list.innerHTML = '';
-    if (!stations().length) { $('#hFuelPos').textContent = '주변 주유소 자료를 아직 못 받았어요. 아래 평균 시세나 오피넷을 이용해 주세요.'; $('#hFuelLoc').hidden = true; return; }
+    if (!stations().length) {
+      $('#hFuelPos').textContent = liveBusy ? '내 주변 주유소 가격을 받는 중이에요…' : (API && pos && liveFail ? '주변 주유소 가격을 못 받았어요. 인터넷을 확인하고 다시 눌러 주세요.' : (API ? '내 위치를 알려 주면 주변 주유소 가격을 받아 와요.' : '주변 주유소 자료를 아직 못 받았어요. 아래 평균 시세나 오피넷을 이용해 주세요.'));
+      $('#hFuelLoc').hidden = !API || !!(pos && !liveFail); return;
+    }
     $('#hFuelLoc').hidden = false;
     if (!pos) return;
     if (!show) {
-      list.innerHTML = '<p class="hfn">' + (n && !n.covered ? '이 지역은 아직 주유소 자료가 없어요. 오피넷에서 찾아보세요.' : '반경 ' + rad + 'km 안에 ' + typeName(tab) + ' 주유소가 없어요. 거리를 넓혀 보세요.') + '</p>';
+      list.innerHTML = '<p class="hfn">' + (n && !n.covered ? '이 지역은 아직 주유소 자료가 없어요. 오피넷에서 찾아보세요.' : '도로 기준 ' + rad + 'km 안에 ' + typeName(tab) + ' 주유소가 없어요. 거리를 넓혀 보세요.') + '</p>';
       return;
     }
     const best = n.best;
-    $('#hFuelNB').innerHTML = '<small>가장 싼 곳 · ' + esc(typeName(tab)) + '</small><b>' + won(best.p) + '<u>원/L</u></b><em>' + esc(best.s.n || '주유소') + ' · ' + km1(best.d) + (n.within.length > 1 && n.avg - best.p >= 1 ? ' · 평균보다 ' + won(n.avg - best.p) + '원 싸요' : '') + '</em>';
+    $('#hFuelNB').innerHTML = '<small>가장 싼 곳 · ' + esc(typeName(tab)) + '</small><b>' + won(best.p) + '<u>원/L</u></b><em>' + esc(best.s.n || '주유소') + ' · ' + (best.straight ? '직선 ' : '도로 ') + km1(best.dd) + mins(best.mm) + (n.within.length > 1 && n.avg - best.p >= 1 ? ' · 평균보다 ' + won(n.avg - best.p) + '원 싸요' : '') + '</em>';
     if (!$('#hFuelL').value) $('#hFuelL').value = lsGet(LK);
     saveCalc(n);
-    list.innerHTML = '<h3 class="hfh">반경 ' + rad + 'km · 싼 순 (' + n.within.length + '곳)</h3>' + n.within.slice(0, 12).map((x, i) =>
+    list.innerHTML = '<h3 class="hfh">' + rad + 'km 이내 · 싼 순 (' + n.within.length + '곳)' + (n.waiting ? ' · 도로 거리 계산 중…' : '') + '</h3>' + n.within.slice(0, 12).map((x, i) =>
       '<button type="button" class="hns' + (i === 0 ? ' top' : '') + '" data-go="' + i + '"><span class="hfk">' + (i + 1) + '</span>' +
-      '<span class="hnm"><b>' + esc(x.s.n || '주유소') + '</b><small>' + esc(x.s.b || '') + (x.s.b ? ' · ' : '') + km1(x.d) + '</small></span>' +
+      '<span class="hnm"><b>' + esc(x.s.n || '주유소') + '</b><small>' + esc(x.s.b || '') + (x.s.b ? ' · ' : '') + (x.straight ? '직선 ' : '도로 ') + km1(x.dd) + mins(x.mm) + '</small></span>' +
       '<span class="hfp">' + won(x.p) + '</span><span class="hgo">길찾기</span></button>').join('');
   }
   function saveCalc(n) {
@@ -202,7 +253,7 @@
     $('#hFuelTabs').innerHTML = TYPES.map(t => '<button type="button" role="tab" data-ft="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('');
     nearBody(); avgBody();
     const bits = [];
-    if (stations().length) bits.push('주유소 가격은 주유소가 오피넷에 올린 값이에요. 직선거리라서 길 따라가면 더 멀 수 있어요.' + (tab === 'lpg' ? ' LPG는 LPG를 파는 주유소만 나와요.' : ''));
+    if (stations().length) bits.push('주유소 가격은 주유소가 오피넷에 올린 값이에요. 거리는 도로 기준이에요' + (roadFail ? '(도로 거리를 못 받아 직선거리로 보여요).' : '(무료 지도 서비스 계산이라 조금 다를 수 있어요).') + (tab === 'lpg' ? ' LPG는 LPG를 파는 주유소만 나와요.' : ''));
     bits.push('평균 시세는 오피넷 기준이에요.');
     const u = (D.st && D.st.updated) || stamp();
     $('#hFuelNote').textContent = bits.join(' ') + (u ? ' (' + short(u) + ' 기준' + (!online ? ' · 인터넷이 없어 저장된 가격' : '') + ')' : '');
@@ -214,7 +265,7 @@
     if (km > 0 && eff > 0) out.innerHTML = '약 <b>' + won(km / eff * p.p) + '원</b> <small>(' + (km / eff).toFixed(1) + 'L)</small>';
     else out.textContent = '거리와 연비를 적으면 어림 유류비가 나와요';
   }
-  function paint() { summary(); if (open) body(); }
+  function paint() { summary(); if (open) body(); live(); ensureRoad(); }
   function setOpen(v) {
     open = v;
     $('#hFuelBtn').setAttribute('aria-expanded', String(v));
@@ -235,7 +286,7 @@
     busy = true; posErr = ''; paint();
     navigator.geolocation.getCurrentPosition(p => {
       busy = false; posErr = ''; perm = true;
-      pos = { la: p.coords.latitude, lo: p.coords.longitude, at: Date.now(), live: true };
+      pos = { la: p.coords.latitude, lo: p.coords.longitude, at: Date.now(), live: true }; roadFail = false; liveFail = false; road = {}; roadAt = '';
       lsSet(PK, JSON.stringify({ la: pos.la, lo: pos.lo, at: pos.at }));
       paint();
     }, e => {
@@ -252,7 +303,7 @@
   const goodStations = v => v && Array.isArray(v.stations) && v.stations.some(s => s && isFinite(s.la) && isFinite(s.lo));
   function load() {
     lastTry = Date.now(); loading = true; paint();
-    Promise.allSettled([get('fuel.json'), get('fuel-regions.json'), get('stations.json')]).then(([f, r, s]) => {
+    Promise.allSettled([get('fuel.json'), get('fuel-regions.json'), API ? Promise.reject(0) : get('stations.json')]).then(([f, r, s]) => {
       let ok = false;
       if (f.status === 'fulfilled' && f.value && Array.isArray(f.value.grades) && f.value.grades.some(g => num(g && g.price))) { D.f = f.value; ok = true; }
       if (r.status === 'fulfilled' && r.value && Array.isArray(r.value.regions) && r.value.regions.length) { D.r = r.value; ok = true; }
