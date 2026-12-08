@@ -447,7 +447,7 @@
     const c = cv.getContext('2d');
     c.fillStyle = '#fff'; c.fillRect(0, 0, W * 2, H);
     c.drawImage(a, 0, 0); c.drawImage(b, W, 0);
-    c.save(); c.strokeStyle = '#BBB'; c.lineWidth = 2; c.setLineDash([14, 12]);
+    c.save(); c.strokeStyle = '#222'; c.lineWidth = 4; c.setLineDash([18, 12]);
     c.beginPath(); c.moveTo(W, 0); c.lineTo(W, H); c.stroke(); c.restore();
   }
   /* 인쇄·PDF 용 — 종이에 300dpi 면 충분해서 그림을 줄여 만든다(파일이 작아지고 만드는 시간·인쇄 준비도 짧아진다) */

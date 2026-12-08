@@ -52,6 +52,7 @@
   }
 
   /* ── 양식 그리기 (A5, 양식 기준 좌표 1748×2480) ── */
+  let signRect = null;
   function draw(cv) {
     const L = signed() ? C.snap : live();
     const FONT = U.FONT, K = U.K;
@@ -164,6 +165,7 @@
     /* 서명 */
     const S0 = G1 + 22, S1 = S0 + 318 + (600 - boxH), SM = 900;
     c.lineWidth = 4; c.strokeRect(X0, S0, X1 - X0, S1 - S0);
+    signRect = { x0: X0 * K, y0: (S0 - 22) * K, x1: X1 * K, y1: (S1 - 22) * K };   // 미리보기에서 서명란을 눌렀는지 알아보는 자리(그림 좌표)
     ln(SM, S0, SM, S1, 3);
     const rh = (S1 - S0) / 3;
     ln(X0, S0 + rh, SM, S0 + rh, 3); ln(X0, S0 + rh * 2, SM, S0 + rh * 2, 3);
@@ -245,6 +247,7 @@
         <div class="dform">
           <p class="cs-warn" id="csWarn" hidden></p>
           <p class="cs-ok" id="csOkMsg" hidden></p>
+          <p class="hint cs-tap">미리보기의 서명 칸을 눌러도 바로 서명 화면이 열려요.</p>
           <button type="button" class="btn wide" id="csSignBtn">고객 서명 받기<small>금액을 보여 주고 폰에서 바로 서명</small></button>
           <details class="dg" open data-g="csinfo"><summary>차량·구난 정보</summary><p class="hint">표준계산서와 같이 저장돼요. 적은 내용은 자동 저장돼요.</p><div class="dfs">${FIELDS.map(fieldHtml).join('')}${roleHtml}${nameHtml}</div></details>
           <button type="button" class="dclear" id="csClear">이번 건 서명·정보 지우기</button>
@@ -254,6 +257,14 @@
       <footer class="dact"><button type="button" class="btn" id="csShare">스캔본 보내기</button><button type="button" class="btn ghost" id="csPdf">PDF</button><button type="button" class="btn ghost" id="csPrint">인쇄</button></footer>`;
     document.body.appendChild(panel);
     cv = $('#csCv');
+    /* 미리보기의 서명란을 누르면 바로 서명 화면 */
+    cv.addEventListener('click', e => {
+      if (!signRect) return;
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+      if (x < signRect.x0 || x > signRect.x1 || y < signRect.y0 || y > signRect.y1) return;
+      if (signed()) { A.toast('이미 서명받았어요. 다시 받으려면 아래 「다시 서명 받기」를 눌러 주세요'); return; }
+      openSign();
+    });
 
     sign = document.createElement('section');
     sign.id = 'csSign'; sign.className = 'docpanel csign'; sign.hidden = true;
@@ -303,7 +314,9 @@
     $('#csCancel', sign).addEventListener('click', closeSign);
     $('#csDone', sign).addEventListener('click', finishSign);
     $('#csRedo', sign).addEventListener('click', clearPad);
-    $('#csA1', sign).addEventListener('change', () => {});
+    /* 두 동의를 다 체크하면 서명판이 화면 가운데로 올라온다 */
+    const toPad = () => { if ($('#csA1', sign).checked && $('#csA2', sign).checked) { const b = $('#csPadBox', sign); if (b && b.scrollIntoView) b.scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+    $('#csA1', sign).addEventListener('change', toPad); $('#csA2', sign).addEventListener('change', toPad);
     initPad();
   }
 
@@ -339,8 +352,9 @@
   function sizePad() {
     dpr = Math.min(window.devicePixelRatio || 1, 3);
     const r = pad.parentElement.getBoundingClientRect();
-    pad.width = Math.max(300, Math.round(r.width * dpr)); pad.height = Math.round(230 * dpr);
-    pad.style.height = '230px';
+    const h = Math.round(Math.max(300, Math.min(520, window.innerHeight * 0.46)));   // 서명판은 화면의 거의 절반 — 손가락으로 크게 쓰기 편하게
+    pad.width = Math.max(300, Math.round(r.width * dpr)); pad.height = Math.round(h * dpr);
+    pad.style.height = h + 'px';
     clearPad();
   }
   function clearPad() {
