@@ -137,7 +137,19 @@
     document.addEventListener('tc:box', () => { if (cur === 'home') renderHome(); });
   }
 
+  /* 삼성 인터넷으로 열었을 때만 홈 위에 한 번 알려 준다 (연락처 가져오기 등 일부 기능이 안 될 수 있다). 크롬이나 설치한 앱에서는 보이지 않는다. */
+  function browserNote() {
+    try {
+      if (!/SamsungBrowser/i.test(navigator.userAgent) || (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || localStorage.getItem('tc.sbNote') === '1') return;
+    } catch (e) { return; }
+    const d = document.createElement('div'); d.className = 'hbn'; d.setAttribute('role', 'note');
+    d.innerHTML = '<p>크롬으로 열어 설치해 주세요. 삼성 인터넷에서는 연락처 가져오기 등 일부 기능이 작동하지 않을 수 있습니다.</p><button type="button" aria-label="안내 닫기">×</button>';
+    d.querySelector('button').addEventListener('click', () => { d.remove(); try { localStorage.setItem('tc.sbNote', '1'); } catch (e) {} });
+    const h = $('#home .hhead'); if (h) h.after(d);
+  }
+
   try { history.replaceState(null, ''); } catch (e) {}
+  browserNote();
   bind();
   show('home');
   window.TowNav = { go, view: () => cur, refresh: renderHome };

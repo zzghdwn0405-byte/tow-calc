@@ -899,3 +899,8 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 #mg .mgbill .mgck{visibility:hidden}
 #mg .mgbill[aria-pressed="true"] .mgck{visibility:visible}
 #mg #mgWhat{margin-top:14px}
+
+/* 삼성 인터넷 안내 띠 (홈) */
+.hbn{display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;padding:12px 8px 12px 14px;border-radius:14px;background:var(--h-card);box-shadow:0 0 0 1px var(--blue,#3182F6) inset}
+.hbn p{flex:1;margin:0;font-size:13px;line-height:1.55}
+.hbn button{flex:none;width:36px;height:36px;margin:-6px 0;border:0;border-radius:10px;background:transparent;color:inherit;font-size:20px;line-height:1}
