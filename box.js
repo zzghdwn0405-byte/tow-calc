@@ -346,7 +346,7 @@
   const mgGet = () => { try { const a = JSON.parse(localStorage.getItem(MGK) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id) : []; } catch (e) { return []; } };
   const mgSet = a => { try { localStorage.setItem(MGK, JSON.stringify(a)); return true; } catch (e) { return false; } };
   const telOf = s => String(s || '').replace(/[^\d+]/g, '');
-  let mg = null, mgMode = 'manage', mgSel = '', mgEdit = null;
+  let mg = null, mgPh = null, mgMode = 'manage', mgSel = '', mgEdit = null;
   const MGF = [['insurer', '보험사명', 'text', '예) 현대해상'], ['name', '이름', 'text', '담당자 이름'], ['mobile', '휴대폰', 'tel', '010-0000-0000'], ['fax', '팩스번호', 'tel', ''], ['tel', '전화번호', 'tel', '']];
   const mgSub = m => [m.mobile, m.fax ? '팩스 ' + m.fax : '', m.tel ? '전화 ' + m.tel : ''].filter(Boolean).join(' · ');
   function buildMg() {
@@ -356,7 +356,10 @@
     mg.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="mgClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="mgT">보험담당자</h2></header>
       <div class="dbody">
-        <div class="dform" id="mgListV"><p class="dnote" id="mgHint"></p><button type="button" class="btn ghost bxbtn" id="mgAdd">담당자 추가</button><div class="bxlist" id="mgList"></div></div>
+        <div class="dform" id="mgListV"><p class="dnote" id="mgHint"></p><button type="button" class="btn ghost bxbtn" id="mgAdd">담당자 추가</button><div class="bxlist" id="mgList"></div>
+          <div id="mgWhat" hidden><p class="dnote">보낼 것을 확인하세요. 체크한 것이 공유창으로 한 번에 넘어가요.</p>
+            <div class="bxlist"><button type="button" class="bxit mgbill" id="mgBill" aria-pressed="true"><span class="bxmain"><b>견인비 계산서 (스캔본)</b><small id="mgBillS"></small></span><span class="mgck" aria-hidden="true">✓</span></button></div>
+            <div id="mgPho"></div></div></div>
         <div class="dform" id="mgEditV" hidden><button type="button" class="btn ghost bxbtn" id="mgPick" hidden>연락처에서 가져오기 <small>폰 주소록에서 이름·번호를 골라 채워요</small></button><p class="dwarn" id="mgErr" role="alert" hidden></p>
           ${MGF.map(f => `<label class="fld" for="mgF_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="mgF_${f[0]}" data-k="${f[0]}" type="${f[2]}" placeholder="${f[3]}" autocomplete="off"></span></label>`).join('')}
           <label class="fld" for="mgF_memo"><span class="fl">메모</span><span class="fi"><textarea id="mgF_memo" data-k="memo" rows="3" placeholder="예) 평일 오전 연락"></textarea></span></label>
@@ -366,6 +369,8 @@
     document.body.appendChild(mg);
     $('#mgClose', mg).addEventListener('click', closeMg);
     $('#mgAdd', mg).addEventListener('click', () => showMgEdit(null));
+    $('#mgBill', mg).addEventListener('click', e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); });
+    mgPh = photoUI($('#mgPho', mg), () => cur && cur.id);
     $('#mgPick', mg).addEventListener('click', pickContact);
     $('#mgList', mg).addEventListener('click', e => {
       const b = e.target.closest('.bxit'); if (!b) return;
@@ -388,10 +393,11 @@
     const a = mgGet(), pick = mgMode === 'pick', ins = cur && cur.insurer ? String(cur.insurer).replace(/\s/g, '') : '';
     if (pick && ins) a.sort((x, y) => (String(y.insurer || '').replace(/\s/g, '') === ins) - (String(x.insurer || '').replace(/\s/g, '') === ins));
     $('#mgT', mg).textContent = pick ? '담당자 선택' : '보험담당자';
-    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르면 아래에서 문자나 스캔본을 보낼 수 있어요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 문자로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
+    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르고, 보낼 것을 확인한 뒤 「보내기」를 누르세요. 공유창에서 카카오톡이나 문자 앱을 고르면 돼요. 담당자 번호는 자동으로 복사돼요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 문자로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
     $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}" aria-pressed="${pick && m.id === mgSel}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span>${pick && m.id === mgSel ? '<span class="mgck" aria-hidden="true">✓</span>' : ''}</button>`).join('')
       : '<p class="rempty">아직 저장한 담당자가 없어요. 위의 「담당자 추가」로 만들어 주세요.</p>';
-    if (pick) { const ok = !!a.find(m => m.id === mgSel), sel = a.find(m => m.id === mgSel); foot(`<button type="button" class="btn" id="mgSms"${ok && sel && telOf(sel.mobile) ? '' : ' disabled'}>문자 보내기</button><button type="button" class="btn ghost" id="mgSend"${ok ? '' : ' disabled'}>스캔본 보내기</button><button type="button" class="btn ghost" id="mgCopy"${ok && sel && telOf(sel.mobile) ? '' : ' disabled'}>번호 복사</button>`, ''); }
+    $('#mgWhat', mg).hidden = !pick;
+    if (pick) { const ok = !!a.find(m => m.id === mgSel), sel = a.find(m => m.id === mgSel), hasNo = ok && sel && telOf(sel.mobile); foot(`<button type="button" class="btn" id="mgSend"${ok ? '' : ' disabled'}>보내기</button><button type="button" class="btn ghost" id="mgCopy"${hasNo ? '' : ' disabled'}>번호 복사</button><button type="button" class="btn ghost" id="mgSms"${hasNo ? '' : ' disabled'}>글자만 문자로</button>`, ''); }
     else foot('');
   }
   function showMgList() { mgEdit = null; $('#mgEditV', mg).hidden = true; $('#mgListV', mg).hidden = false; paintMg(); }
@@ -445,13 +451,21 @@
     try { await navigator.clipboard.writeText(m.mobile || m.tel || m.fax || ''); A.toast('번호를 복사했습니다'); } catch (e) { A.toast('복사하지 못했어요. 번호를 직접 눌러 적어 주세요: ' + (m.mobile || m.tel || '')); }
   }
   async function mgSend() {
-    const m = mgCur(); if (!m) return;
-    try { if (m.mobile && navigator.clipboard) { await navigator.clipboard.writeText(m.mobile); A.toast('번호를 복사해 뒀어요. 받는 사람을 고를 때 붙여넣으세요'); } } catch (e) {}   // 공유창에서 받는 사람을 고를 때 붙여넣을 수 있게 번호를 복사해 둔다
-    send('png');
+    const m = mgCur(); if (!m || !cur) return;
+    const withBill = $('#mgBill', mg).getAttribute('aria-pressed') === 'true';
+    const ph = await mgPh.selected().catch(() => []);
+    if (!withBill && !ph.length) { A.toast('보낼 것을 하나 이상 체크해 주세요'); return; }
+    try { if (m.mobile && navigator.clipboard) { await navigator.clipboard.writeText(m.mobile); A.toast('번호를 복사해 뒀어요. 받는 사람을 고를 때 붙여넣으세요'); } } catch (e) {}   // 공유창에서 받는 사람을 고를 때 붙여넣을 수 있게
+    try {
+      const items = (withBill ? [{ blob: cur.blob, name: nameOf(cur) + '.png' }] : []).concat(ph.map((p, i) => ({ blob: p.blob, name: phName(cur, i) })));
+      const r = items.length > 1 ? await U.deliverMany(items, KIND[cur.type]) : await U.deliver(items[0].blob, items[0].name, KIND[cur.type]);
+      if (r === 'saved') A.toast(items.length > 1 ? '파일 ' + items.length + '개를 저장했습니다' : '이미지를 저장했습니다');
+    } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
   function openMg(mode) {
     if (!mg) buildMg();
     mgMode = mode; if (mode === 'manage') mgSel = '';
+    if (mode === 'pick' && cur) { $('#mgBill', mg).setAttribute('aria-pressed', 'true'); $('#mgBillS', mg).textContent = [cur.carNo, cur.total ? num(cur.total) + '원' : ''].filter(Boolean).join(' · '); mgPh.render(); }
     showMgList();
     mg.hidden = false; document.documentElement.classList.add('doc-open');
     try { history.pushState({ bx: 3 }, ''); } catch (e) {}
