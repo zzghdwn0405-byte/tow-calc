@@ -507,8 +507,18 @@
   const fonts = () => ready || (ready = Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(w + ' 30px Pretendard'))).catch(() => {}));
   function warnSync() { const w = $('#docWarn', panel); if (w) w.hidden = !A.result().manual; }   // 금액을 직접 고쳤으면 안내를 눈에 띄게 보여 준다(양식 이미지에는 넣지 않는다)
   let cvState = '';   // cv 에 지금 최신 계산서가 그려져 있으면 'bill' — PDF·인쇄 때 같은 그림을 또 그리지 않으려고
+  function sumSync() {
+    const el = panel && $('#docSum', panel); if (!el) return;
+    try {
+      const M = model(), sur = M.r.lines.filter(l => l.kind === 'surcharge').map(l => l.label).filter(Boolean);
+      const top = [String(P.carNo || '').trim() || '차량번호 미입력', M.r.mode === 'tow' && M.km ? M.km + 'km' : '회차'].join(' · ');
+      el.innerHTML = '<span><b></b><small></small></span><strong></strong>';
+      $('b', el).textContent = top; $('small', el).textContent = [M.tierName, ...sur].filter(Boolean).join(' · ');
+      $('strong', el).textContent = num(M.r.total) + '원';
+    } catch (e) { el.innerHTML = ''; }
+  }
   function paint() {
-    warnSync(); cvState = '';
+    sumSync(); warnSync(); cvState = '';
     fonts().then(() => { if (view === 'basis') { drawBasis(cv); cvState = 'basis'; } else { draw(cv); cvState = 'bill'; } });
   }
   const repaint = () => { cvState = ''; clearTimeout(rt); rt = setTimeout(paint, 120); };
@@ -538,6 +548,7 @@
     panel.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="docClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>표준계산서</h2></header>
       <div class="dbody">
+        <div class="dsum" id="docSum" aria-live="polite"></div>
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div class="dform">
