@@ -119,6 +119,7 @@
       <div class="dbody"><div class="dpv"><div class="pvbox"><img id="bxImg" alt="저장된 서류" style="display:block;width:100%;height:auto;background:#fff"></div></div>
         <div class="dform"><p class="dnote" id="bxInfo"></p>
           <button type="button" class="btn bxbtn" id="bxPay" hidden>입금 처리</button>
+          <button type="button" class="btn ghost bxbtn" id="bxTaxOne" hidden>이 계산서만 세무 자료로 <small>한 건만 골라서 엑셀·홈택스 양식으로</small></button>
           <button type="button" class="btn ghost bxbtn" id="bxSms">문자 보내기 <small>내역을 글자로 (이미지는 안 가요)</small></button>
           <button type="button" class="dclear" id="bxDel">이 서류 지우기</button></div></div>
       <footer class="dact"><button type="button" class="btn" id="bxSend">스캔본 보내기</button><button type="button" class="btn ghost" id="bxPdf">PDF</button><button type="button" class="btn ghost" id="bxPrint">인쇄</button></footer>`;
@@ -133,7 +134,7 @@
     $('#bxFrom', panel).addEventListener('input', e => { dFrom = e.target.value; paintList(); });
     $('#bxTo', panel).addEventListener('input', e => { dTo = e.target.value; paintList(); });
     $('#bxCsv', panel).addEventListener('click', exportCsv);
-    $('#bxTax', panel).addEventListener('click', () => { if (window.TowTax) TowTax.open(recs); else A.toast('세무 자료 기능을 불러오지 못했어요. 앱을 다시 열어 주세요'); });
+    $('#bxTax', panel).addEventListener('click', () => { if (window.TowTax) TowTax.open(); else A.toast('세무 자료 기능을 불러오지 못했어요. 앱을 다시 열어 주세요'); });
     $('#bxList', panel).addEventListener('click', e => { const b = e.target.closest('.bxit'); if (b) openView(b.dataset.id); });
     arm($('#bxAll', panel), '서류함 전체 지우기', async () => { await clearAll(); await refresh(); A.toast('서류함을 비웠습니다'); });
 
@@ -146,6 +147,7 @@
       const a = document.createElement('a'); a.href = 'sms:' + String(cur.phone || '').replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(cur.text || textOf(cur));
       document.body.appendChild(a); a.click(); a.remove();
     });
+    $('#bxTaxOne', view).addEventListener('click', () => { if (cur && window.TowTax) TowTax.open({ ids: [cur.id] }); });
     $('#bxPay', view).addEventListener('click', async () => {
       if (!cur) return;
       cur.paid = !cur.paid; cur.paidAt = cur.paid ? Date.now() : 0;
@@ -200,6 +202,7 @@
   function payBtn() {
     const pb = $('#bxPay', view); if (!cur) return;
     pb.hidden = cur.type !== 'bill';
+    const tb = $('#bxTaxOne', view); if (tb) tb.hidden = cur.type !== 'bill';
     pb.textContent = cur.paid ? '입금 처리 취소 (입금완료 ' + (cur.paidAt ? stamp(cur.paidAt) : '') + ')' : '입금 처리';
     pb.classList.toggle('ghost', !!cur.paid);
   }

@@ -107,15 +107,20 @@
     r[54] = paid ? String(s.total) : ''; r[57] = paid ? '' : String(s.total); r[58] = paid ? '01' : '02';
     return r;
   }
-  /* 건별로 홈택스에 올릴 수 있는지 가리고, 가능한 것만 줄로 만든다 */
+  /* 건별로 홈택스에 올릴 수 있는지 — 안 되면 이유를 돌려준다 */
+  function hometaxWhy(b, cpMap) {
+    const k = nameKey(b.insurer), cp = cpMap[k];
+    if (!k) return '청구기관 이름 없음';
+    if (!cp || !bizValid(cp.reg)) return '상대 사업자번호 필요';
+    if (!String(cp.rep || '').trim()) return '상대 대표자 이름 필요';
+    return '';
+  }
   function hometaxRows(bills, sup, cpMap) {
     const rows = [], used = [], skipped = [];
     bills.forEach(b => {
-      const k = nameKey(b.insurer), cp = cpMap[k];
-      if (!k) { skipped.push({ b, why: '청구기관 이름 없음' }); return; }
-      if (!cp || !bizValid(cp.reg)) { skipped.push({ b, why: '사업자번호 확인 필요' }); return; }
-      if (!String(cp.rep || '').trim()) { skipped.push({ b, why: '대표자 이름 없음' }); return; }
-      rows.push(hometaxRow(b, sup, cp)); used.push(b);
+      const why = hometaxWhy(b, cpMap);
+      if (why) { skipped.push({ b, why }); return; }
+      rows.push(hometaxRow(b, sup, cpMap[nameKey(b.insurer)])); used.push(b);
     });
     return { rows, used, skipped };
   }
@@ -135,7 +140,7 @@
     return [GEN_HEAD].concat(rows, [['합계', bills.length + '건', '', '', '', '', a, t, g, '', '']]);
   }
 
-  window.TowTaxCore = { split, bizValid, fmtBiz, digits, nameKey, crc32, xlsx, HT_HEAD, HT_NOTE, HT_MAX, hometaxRow, hometaxRows, hometaxSheet, genericRows, GEN_HEAD };
+  window.TowTaxCore = { split, bizValid, fmtBiz, digits, nameKey, crc32, xlsx, HT_HEAD, HT_NOTE, HT_MAX, hometaxRow, hometaxWhy, hometaxRows, hometaxSheet, genericRows, GEN_HEAD };
 
   /* ───────────── 화면 ───────────── */
   const A = window.TowApp, D = window.TowDoc;
@@ -144,6 +149,7 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const num = n => Number(n).toLocaleString('ko-KR');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const closeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 
   /* 폰에 저장되는 것: 과세유형, 마지막으로 고른 보낼 곳, 상대방(청구기관)별 사업자 정보, 세무사 연락처 */
   const KEY = 'tc.tax';
@@ -155,32 +161,39 @@
   const getType = () => (st.type === 'simple' ? 'simple' : 'general');
   const setType = v => { st.type = v === 'simple' ? 'simple' : 'general'; persist(); };
 
-  let panel = null, recs = [], per = 'this', paidOnly = true, dest = st.dest || 'tax', cFrom = '', cTo = '';
-  if (['tax', 'hometax', 'file'].indexOf(dest) < 0) dest = 'tax';
+  let panel = null, view = null, recs = [], per = 'this', paidOnly = true, dest = st.dest || 'hometax', cFrom = '', cTo = '', chosen = new Set();
+  if (['tax', 'hometax', 'file'].indexOf(dest) < 0) dest = 'hometax';
+  const DEST = { tax: '세무사 사무실', hometax: '홈택스 일괄발급', file: '파일로 저장' };
 
   function range() {
     const n = new Date(), y = n.getFullYear(), m = n.getMonth();
+    if (per === 'all') return [0, Infinity];
     if (per === 'last') return [new Date(y, m - 1, 1).getTime(), new Date(y, m, 1).getTime() - 1];
     if (per === 'custom') return [cFrom ? new Date(cFrom + 'T00:00:00').getTime() : 0, cTo ? new Date(cTo + 'T23:59:59').getTime() : Infinity];
     return [new Date(y, m, 1).getTime(), new Date(y, m + 1, 1).getTime() - 1];
   }
-  const rangeText = () => { const [a, b] = range(); const f = t => ymd(t); return per === 'custom' ? (a ? f(a) : '처음') + '-' + (isFinite(b) ? f(b) : '끝') : f(a).slice(0, 6); };
-  const sel = () => { const [a, b] = range(); return recs.filter(m => m.type === 'bill' && m.ts >= a && m.ts <= b && (!paidOnly || m.paid)).sort((x, y) => x.ts - y.ts); };
+  const rangeText = () => { const [a, b] = range(); return per === 'all' ? '전체' : per === 'custom' ? (a ? ymd(a) : '처음') + '-' + (isFinite(b) ? ymd(b) : '끝') : ymd(a).slice(0, 6); };
+  const filtered = () => { const [a, b] = range(); return recs.filter(m => m.type === 'bill' && m.ts >= a && m.ts <= b && (!paidOnly || m.paid)).sort((x, y) => y.ts - x.ts); };
+  const picked = () => filtered().filter(b => chosen.has(b.id)).sort((x, y) => x.ts - y.ts);
+  const pickAll = () => { chosen = new Set(filtered().map(b => b.id)); };
   const supplier = () => D.P;
   const cpOf = k => st.cp[k] || {};
+  const dstr = ts => { const d = new Date(ts); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
 
   function build() {
     panel = document.createElement('section');
     panel.id = 'tx'; panel.className = 'docpanel'; panel.hidden = true;
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', '세무 자료로 저장');
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', '세무 자료');
     panel.innerHTML = `
-      <header class="dtop"><button type="button" class="tbtn sq" id="txClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>세무 자료로 저장</h2></header>
+      <header class="dtop"><button type="button" class="tbtn sq" id="txClose" aria-label="닫기">${closeSvg}</button><h2>세무 자료</h2></header>
       <div class="dbody"><div class="dform">
-        <p class="dnote">서류함의 표준계산서를 기간별로 모아 엑셀 파일로 만들어요. 홈택스나 세무서로 자동으로 보내지는 건 아니고, 만든 파일을 직접 올리거나 세무사 사무실에 보내는 방식이에요.</p>
-        <div class="fld"><span class="fl">기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="custom" aria-pressed="false">직접 고르기</button></div></div>
+        <p class="dnote">서류함의 표준계산서를 골라 엑셀 파일로 만들어요. 홈택스나 세무서로 자동 전송되는 건 아니고, 만든 파일을 직접 올리거나 세무사 사무실에 보내는 방식이에요.</p>
+        <div class="fld"><span class="fl">보낼 곳</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="hometax" aria-pressed="false">홈택스 일괄발급</button><button type="button" data-d="tax" aria-pressed="false">세무사 사무실</button><button type="button" data-d="file" aria-pressed="false">파일로 저장</button></div></div>
+        <div class="fld"><span class="fl">기간</span><div class="pick" id="txPer" role="group" aria-label="기간"><button type="button" data-p="this" aria-pressed="true">이번 달</button><button type="button" data-p="last" aria-pressed="false">지난달</button><button type="button" data-p="all" aria-pressed="false">전체</button><button type="button" data-p="custom" aria-pressed="false">직접 고르기</button></div></div>
         <div class="dg open" id="txCustom" hidden><div class="dfs"><label class="fld" for="txFrom"><span class="fl">시작일</span><span class="fi"><input id="txFrom" type="date"></span></label><label class="fld" for="txTo"><span class="fl">끝일</span><span class="fi"><input id="txTo" type="date"></span></label></div></div>
         <div class="fld"><span class="fl">거르기</span><div class="pick"><button type="button" id="txPaid" aria-pressed="true">입금완료만</button></div></div>
-        <div class="fld"><span class="fl">보낼 곳</span><div class="pick" id="txDest" role="group" aria-label="보낼 곳"><button type="button" data-d="tax" aria-pressed="false">세무사 사무실</button><button type="button" data-d="hometax" aria-pressed="false">홈택스 일괄발급</button><button type="button" data-d="file" aria-pressed="false">파일로 저장</button></div></div>
+        <div class="txhead"><h3 class="suh">보낼 계산서 고르기</h3><span class="txbtns"><button type="button" id="txAllOn">전체 선택</button><button type="button" id="txAllOff">전체 해제</button></span></div>
+        <div id="txList"></div>
         <p class="bxsum" id="txSum"></p>
         <div class="dg open" id="txAcct" hidden><div class="dfs">
           <label class="fld" for="tx_an"><span class="fl">세무사 사무실 이름</span><span class="fi"><input id="tx_an" data-a="n" type="text" autocomplete="off"></span></label>
@@ -190,26 +203,51 @@
         </div></div>
         <div id="txCp"></div>
         <div class="dnote" id="txWarn"></div>
-        <button type="button" class="btn bxbtn" id="txGo">엑셀 파일 만들기</button>
-        <div class="pick" id="txCon" hidden><button type="button" data-c="mail">메일 쓰기</button><button type="button" data-c="sms">문자 쓰기</button><button type="button" data-c="tel">전화 걸기</button></div>
+        <button type="button" class="btn bxbtn" id="txGo">미리보기</button>
         <p class="dnote">상대방 사업자번호는 한 번 적으면 청구기관 이름별로 이 폰에 저장돼요. 이 앱은 세무·회계 전문 서비스가 아니에요. 신고·발급 전에 세무사나 홈택스 안내로 꼭 확인해 주세요.</p>
       </div></div>`;
     document.body.appendChild(panel);
+
+    view = document.createElement('section');
+    view.id = 'txView'; view.className = 'docpanel'; view.hidden = true;
+    view.setAttribute('role', 'dialog'); view.setAttribute('aria-modal', 'true'); view.setAttribute('aria-label', '세무 자료 미리보기');
+    view.innerHTML = `
+      <header class="dtop"><button type="button" class="tbtn sq" id="txvClose" aria-label="뒤로">${closeSvg}</button><h2>미리보기</h2></header>
+      <div class="dbody"><div class="dform" id="txvBody"></div></div>
+      <footer class="dact two"><button type="button" class="btn ghost" id="txvBack">고치러 돌아가기</button><button type="button" class="btn" id="txvMake">엑셀 만들어 보내기</button></footer>`;
+    document.body.appendChild(view);
+
     $('#txClose', panel).addEventListener('click', close);
-    $('#txPer', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; per = b.dataset.p; paint(); });
-    $('#txFrom', panel).addEventListener('input', e => { cFrom = e.target.value; paint(); });
-    $('#txTo', panel).addEventListener('input', e => { cTo = e.target.value; paint(); });
-    $('#txPaid', panel).addEventListener('click', () => { paidOnly = !paidOnly; paint(); });
-    $('#txDest', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dest = b.dataset.d; st.dest = dest; persist(); paint(); });
-    $('#txAcct', panel).addEventListener('input', e => { const k = e.target.dataset.a; if (!k) return; st.acct[k] = e.target.value.trim(); persist(); conPaint(); });
+    $('#txDest', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dest = b.dataset.d; st.dest = dest; persist(); paintAll(); });
+    $('#txPer', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; per = b.dataset.p; pickAll(); paintAll(); });
+    $('#txFrom', panel).addEventListener('input', e => { cFrom = e.target.value; pickAll(); paintAll(); });
+    $('#txTo', panel).addEventListener('input', e => { cTo = e.target.value; pickAll(); paintAll(); });
+    $('#txPaid', panel).addEventListener('click', () => { paidOnly = !paidOnly; pickAll(); paintAll(); });
+    $('#txAllOn', panel).addEventListener('click', () => { pickAll(); paintAll(); });
+    $('#txAllOff', panel).addEventListener('click', () => { chosen = new Set(); paintAll(); });
+    $('#txList', panel).addEventListener('change', e => { const c = e.target.closest('input[data-id]'); if (!c) return; if (c.checked) chosen.add(c.dataset.id); else chosen.delete(c.dataset.id); paintRest(); });
+    $('#txAcct', panel).addEventListener('input', e => { const k = e.target.dataset.a; if (!k) return; st.acct[k] = e.target.value.trim(); persist(); });
     $('#txCp', panel).addEventListener('input', onCp);
-    $('#txGo', panel).addEventListener('click', go);
-    $('#txCon', panel).addEventListener('click', e => { const b = e.target.closest('button'); if (b) contact(b.dataset.c); });
-    window.addEventListener('popstate', () => { if (panel && !panel.hidden && !(history.state && history.state.tx)) hide(); });
+    $('#txGo', panel).addEventListener('click', openView);
+    $('#txvClose', view).addEventListener('click', closeView);
+    $('#txvBack', view).addEventListener('click', closeView);
+    $('#txvMake', view).addEventListener('click', e => busy(e.currentTarget, '만드는 중…', make));
+    $('#txvBody', view).addEventListener('click', e => { const b = e.target.closest('button[data-c]'); if (b) contact(b.dataset.c); });
+    window.addEventListener('popstate', () => {
+      const s = history.state || {};
+      if (view && !view.hidden && s.tx !== 2) hideView();
+      if (panel && !panel.hidden && !s.tx) hide();
+    });
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   }
+  async function busy(btn, label, fn) {
+    if (!btn || btn.disabled) return;
+    const old = btn.textContent; btn.disabled = true; btn.textContent = label;
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+    try { await fn(); } finally { btn.disabled = false; btn.textContent = old; }
+  }
 
-  /* 상대방 칸 — 입력하면 바로 저장하고, 목록을 다시 그리지 않아 입력이 끊기지 않는다 */
+  /* 상대방 칸 — 입력하면 바로 저장하고, 칸을 다시 그리지 않아 입력이 끊기지 않는다 */
   function onCp(e) {
     const el = e.target, k = el.dataset.k, f = el.dataset.f; if (!k || !f) return;
     let v = el.value;
@@ -218,60 +256,89 @@
     o[f] = f === 'reg' ? v : v.trim();
     persist();
     const hint = $('.txok', el.closest('.txcp'));
-    if (hint && f === 'reg') { const d = digits(v); hint.textContent = d.length === 10 ? (bizValid(v) ? '확인됨' : '번호를 다시 확인해 주세요') : ''; hint.classList.toggle('bad', d.length === 10 && !bizValid(v)); }
-    info();
+    if (hint && f === 'reg') { const d = digits(v), good = d.length === 10 && bizValid(v); hint.textContent = d.length === 10 ? (good ? '확인됨' : '번호를 다시 확인해 주세요') : ''; hint.classList.toggle('bad', d.length === 10 && !good); }
+    paintList(); info();
   }
   const cpHtml = keys => keys.map(k => {
-    const o = cpOf(k), d = digits(o.reg), ok = d.length === 10 ? (bizValid(o.reg) ? '확인됨' : '번호를 다시 확인해 주세요') : '';
+    const o = cpOf(k), d = digits(o.reg), good = d.length === 10 && bizValid(o.reg), ok = d.length === 10 ? (good ? '확인됨' : '번호를 다시 확인해 주세요') : '';
     const fl = (f, label, ph, extra) => `<label class="fld" for="tx_${esc(k)}_${f}"><span class="fl">${label}</span><span class="fi"><input id="tx_${esc(k)}_${f}" data-k="${esc(k)}" data-f="${f}" type="${f === 'email' ? 'email' : 'text'}" value="${esc(o[f] || '')}" placeholder="${ph}" autocomplete="off"${extra || ''}></span></label>`;
     return `<div class="dg open txcp"><div class="dfs"><h3 class="suh">${esc(k)}</h3>
-      ${fl('reg', '사업자번호', '000-00-00000', ' inputmode="numeric" maxlength="12"')}<p class="hint txok${ok === '확인됨' || !ok ? '' : ' bad'}">${ok}</p>
+      ${fl('reg', '사업자번호', '000-00-00000', ' inputmode="numeric" maxlength="12"')}<p class="hint txok${d.length === 10 && !good ? ' bad' : ''}">${ok}</p>
       ${fl('rep', '대표자 이름', '홈택스 양식에 필요해요')}
       <details class="txmore"><summary>주소·업태·종목·이메일 (선택)</summary>${fl('addr', '사업장 주소', '')}${fl('biz', '업태', '')}${fl('item', '종목', '')}${fl('email', '이메일', '')}</details></div></div>`;
   }).join('');
 
+  function rowHtml(b) {
+    const k = nameKey(b.insurer), why = dest === 'hometax' ? hometaxWhy(b, st.cp) : '';
+    return `<label class="cs-ck txrow"><input type="checkbox" data-id="${esc(b.id)}"${chosen.has(b.id) ? ' checked' : ''}><span class="ckb" aria-hidden="true"></span><span class="cst">${esc([b.carNo, k || '(청구기관 없음)'].filter(Boolean).join(' · '))}<small>${dstr(b.ts)} · ${b.paid ? '입금완료' : '미입금'} · ${num(b.total)}원${why ? ' · <i class="txneed">' + esc(why) + '</i>' : ''}</small></span></label>`;
+  }
+  function paintList() {
+    const f = filtered();
+    $('#txList', panel).innerHTML = f.length ? f.map(rowHtml).join('') : '<p class="rempty">이 조건에 맞는 계산서가 없어요. 기간이나 「입금완료만」을 바꿔 보세요.</p>';
+  }
   function info() {
-    const bills = sel(), sum = { supply: 0, tax: 0, total: 0 };
+    const bills = picked(), sum = { supply: 0, tax: 0, total: 0 };
     bills.forEach(b => { const s = split(b.total); sum.supply += s.supply; sum.tax += s.tax; sum.total += s.total; });
-    $('#txSum', panel).innerHTML = bills.length ? `계산서 <b>${bills.length}건</b> · 합계 <b>${num(sum.total)}원</b><br>공급가액 <b>${num(sum.supply)}원</b> + 부가세 <b>${num(sum.tax)}원</b>` : '이 기간에 보낼 계산서가 없어요.';
+    $('#txSum', panel).innerHTML = bills.length ? `고른 계산서 <b>${bills.length}건</b> · 합계 <b>${num(sum.total)}원</b><br>공급가액 <b>${num(sum.supply)}원</b> + 부가세 <b>${num(sum.tax)}원</b>` : '고른 계산서가 없어요.';
     const warn = [], sup = supplier(), ht = dest === 'hometax';
-    let can = bills.length > 0, label = '엑셀 파일 만들기', files = 1;
+    let can = bills.length > 0;
     if (ht) {
       const miss = [];
       if (!bizValid(sup.sReg)) miss.push('사업자번호'); if (!String(sup.sName || '').trim()) miss.push('상호'); if (!String(sup.sRep || '').trim()) miss.push('대표자');
-      if (miss.length) { warn.push('「회사 정보」에서 우리 회사 ' + miss.join('·') + '를 먼저 적어 주세요.'); can = false; }
-      if (!String(sup.sEmail || '').trim()) warn.push('공급자 이메일이 비어 있어요. 홈택스에서 꼭 필요하지는 않지만 적어 두면 좋아요.');
+      if (miss.length) { warn.push('홈 화면 아래 「회사 정보」에서 우리 회사 ' + miss.join('·') + '를 먼저 적어 주세요.'); can = false; }
       if (getType() === 'simple') warn.push('간이과세자는 직전 연도 공급대가가 4,800만원 미만이면 세금계산서를 발급하지 않아요. 해당되는지 세무사에게 먼저 확인해 주세요.');
       const r = hometaxRows(bills, sup, st.cp);
-      if (r.skipped.length) warn.push(r.skipped.length + '건은 상대방 정보가 부족해 양식에서 빠져요. (' + Array.from(new Set(r.skipped.map(x => x.why))).join(', ') + ')');
-      files = Math.max(1, Math.ceil(r.used.length / HT_MAX));
-      if (!r.used.length) can = false;
-      if (r.used.length > HT_MAX) warn.push('한 번에 100건까지라서 파일 ' + files + '개로 나눠 만들어요.');
-      label = r.used.length ? '홈택스 양식 만들기 (' + r.used.length + '건' + (files > 1 ? ', 파일 ' + files + '개' : '') + ')' : '홈택스 양식 만들기';
-    } else {
-      label = dest === 'tax' ? '세무사에게 보낼 파일 만들기' : '엑셀 파일로 저장';
-      if (bills.some(b => !nameKey(b.insurer))) warn.push('청구기관 이름이 없는 계산서가 있어요. 표에는 상대방 칸이 비어서 나와요.');
-    }
+      if (r.skipped.length) warn.push(r.skipped.length + '건은 상대방 정보가 부족해 양식에서 빠져요. 아래 칸을 채우면 들어가요.');
+      if (bills.length && !r.used.length) can = false;
+    } else if (bills.some(b => !nameKey(b.insurer))) warn.push('청구기관 이름이 없는 계산서가 있어요. 표에는 상대방 칸이 비어서 나와요.');
     $('#txWarn', panel).innerHTML = warn.map(w => '<p>' + esc(w) + '</p>').join('');
     $('#txWarn', panel).hidden = !warn.length;
-    const go = $('#txGo', panel); go.disabled = !can; go.textContent = label;
+    $('#txGo', panel).disabled = !can;
   }
-  function conPaint() {
-    const a = st.acct, box = $('#txCon', panel);
-    box.hidden = dest !== 'tax';
-    $$('button', box).forEach(b => { const k = b.dataset.c; b.disabled = !(k === 'mail' ? a.e : a.t); });
+  function paintRest() {
+    const keys = Array.from(new Set(picked().map(b => nameKey(b.insurer)).filter(Boolean)));
+    $('#txCp', panel).innerHTML = keys.length ? '<h3 class="suh">상대방 (청구기관) 정보</h3>' + cpHtml(keys) : '';
+    paintList(); info();
   }
-  function paint() {
+  function paintAll() {
     $$('#txPer button', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.p === per)));
     $$('#txDest button', panel).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === dest)));
     $('#txPaid', panel).setAttribute('aria-pressed', String(paidOnly));
     $('#txCustom', panel).hidden = per !== 'custom';
     $('#txAcct', panel).hidden = dest !== 'tax';
-    const keys = Array.from(new Set(sel().map(b => nameKey(b.insurer)).filter(Boolean)));
-    $('#txCp', panel).innerHTML = keys.length ? '<h3 class="suh">상대방 (청구기관) 정보</h3>' + cpHtml(keys) : '';
-    ['n', 'e', 't'].forEach(k => { const el = $('[data-a="' + k + '"]', panel); if (el && document.activeElement !== el) el.value = st.acct[k] || ''; });
-    conPaint(); info();
+    ['n', 'e', 't'].forEach(k => { const el = $('[data-a="' + k + '"]', panel); if (el) el.value = st.acct[k] || ''; });
+    paintRest();
   }
+
+  /* ── 미리보기: 실제로 만들 내용을 파일을 만들기 전에 한눈에 ── */
+  function openView() {
+    const bills = picked(); if (!bills.length) return;
+    const sup = supplier(), ht = dest === 'hometax', r = ht ? hometaxRows(bills, sup, st.cp) : { used: bills, skipped: [] };
+    const used = r.used, files = ht ? Math.max(1, Math.ceil(used.length / HT_MAX)) : 1;
+    const t = { supply: 0, tax: 0, total: 0 }; used.forEach(b => { const s = split(b.total); t.supply += s.supply; t.tax += s.tax; t.total += s.total; });
+    const lines = [];
+    lines.push(`<p class="dnote"><b>${DEST[dest]}</b> · ${esc(rangeText())} · 파일 ${files}개 (엑셀 .xlsx)</p>`);
+    lines.push(`<p class="bxsum">보낼 계산서 <b>${used.length}건</b> · 합계 <b>${num(t.total)}원</b><br>공급가액 <b>${num(t.supply)}원</b> + 부가세 <b>${num(t.tax)}원</b></p>`);
+    if (ht) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">공급자 (우리 회사)</h3><p>${esc(sup.sName)} · 대표 ${esc(sup.sRep)}<br>사업자번호 ${esc(fmtBiz(sup.sReg))}${sup.sAddr ? '<br>' + esc(sup.sAddr) : ''}${sup.sEmail ? '<br>' + esc(sup.sEmail) : ''}</p></div></div>`);
+    used.forEach(b => {
+      const s = split(b.total), k = nameKey(b.insurer), cp = cpOf(k);
+      lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">${dstr(b.ts)} · ${esc(k || '(상대방 없음)')}</h3>
+        <p>${esc([b.carNo, b.carName].filter(Boolean).join(' '))}${cp.reg ? '<br>상대 사업자번호 ' + esc(fmtBiz(cp.reg)) + (cp.rep ? ' · 대표 ' + esc(cp.rep) : '') : ''}</p>
+        <p class="txamt">공급가액 <b>${num(s.supply)}</b> + 부가세 <b>${num(s.tax)}</b> = <b>${num(s.total)}원</b></p>
+        <p class="hint">${ht ? (b.paid ? '영수(01) · 현금 ' + num(s.total) + '원' : '청구(02) · 외상미수금 ' + num(s.total) + '원') + ' · 일반 세금계산서(01)' : (b.paid ? '입금완료' : '미입금')}</p></div></div>`);
+    });
+    if (r.skipped.length) lines.push(`<div class="dg open txpv"><div class="dfs"><h3 class="suh">양식에서 빠지는 계산서 ${r.skipped.length}건</h3>${r.skipped.map(x => `<p>${dstr(x.b.ts)} · ${esc([x.b.carNo, nameKey(x.b.insurer)].filter(Boolean).join(' · '))} — <i class="txneed">${esc(x.why)}</i></p>`).join('')}</div></div>`);
+    if (dest === 'tax') lines.push(`<div class="pick" id="txCon"><button type="button" data-c="mail"${st.acct.e ? '' : ' disabled'}>메일 쓰기</button><button type="button" data-c="sms"${st.acct.t ? '' : ' disabled'}>문자 쓰기</button><button type="button" data-c="tel"${st.acct.t ? '' : ' disabled'}>전화 걸기</button></div><p class="hint">파일을 만든 뒤 메일·문자로 보내거나, 위 버튼으로 세무사에게 먼저 알릴 수 있어요.</p>`);
+    $('#txvBody', view).innerHTML = lines.join('');
+    $('#txvMake', view).disabled = !used.length;
+    $('#txvMake', view).textContent = ht ? '홈택스 양식 만들어 보내기' : '엑셀 만들어 보내기';
+    document.body.appendChild(view); view.hidden = false;
+    document.documentElement.classList.add('doc-open');
+    try { history.pushState(Object.assign({}, history.state || {}, { tx: 2 }), ''); } catch (e) {}
+    $('.dbody', view).scrollTop = 0;
+  }
+  function hideView() { view.hidden = true; }
+  function closeView() { if (history.state && history.state.tx === 2) history.back(); else hideView(); }
 
   /* 파일 보내기: 폰의 공유 화면(여러 파일도 한 번에). 안 되면 내려받기 */
   async function shareFiles(files, title) {
@@ -284,12 +351,11 @@
     return 'saved';
   }
   const mkFile = (bytes, name) => new File(bytes, name, { type: XLSX_MIME });
-
-  async function go() {
-    const bills = sel(); if (!bills.length) return;
-    const tag = rangeText();
+  async function make() {
+    const bills = picked(); if (!bills.length) return;
+    const tag = rangeText().replace(/[^0-9A-Za-z가-힣-]/g, '');
     try {
-      let files = [];
+      const files = [];
       if (dest === 'hometax') {
         const r = hometaxRows(bills, supplier(), st.cp);
         for (let i = 0; i * HT_MAX < r.rows.length; i++) {
@@ -305,25 +371,30 @@
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
   function contact(k) {
-    const a = st.acct, bills = sel(), total = bills.reduce((s, b) => s + split(b.total).total, 0);
+    const a = st.acct, bills = picked(), total = bills.reduce((s, b) => s + split(b.total).total, 0);
     const msg = (supplier().sName ? '[' + supplier().sName + '] ' : '') + '세무 자료(' + rangeText() + ', 계산서 ' + bills.length + '건, 합계 ' + num(total) + '원 부가세 포함) 보냅니다. 엑셀 파일은 따로 보내 드릴게요.';
     const x = document.createElement('a');
-    if (k === 'mail') x.href = 'mailto:' + encodeURIComponent(a.e || '').replace(/%40/g, '@') + '?subject=' + encodeURIComponent('세무 자료 ' + rangeText()) + '&body=' + encodeURIComponent(msg);
+    if (k === 'mail') x.href = 'mailto:' + (a.e || '') + '?subject=' + encodeURIComponent('세무 자료 ' + rangeText()) + '&body=' + encodeURIComponent(msg);
     else if (k === 'sms') x.href = 'sms:' + String(a.t || '').replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(msg);
     else x.href = 'tel:' + String(a.t || '').replace(/[^\d+]/g, '');
     document.body.appendChild(x); x.click(); x.remove();
   }
 
-  function open(list) {
+  /* 열기: 홈의 「세무 자료」 / 서류함의 한 장 보기(opts.ids = 그 한 건만) */
+  async function open(opts) {
     if (!panel) build();
-    recs = Array.isArray(list) ? list : [];
-    paint();
+    recs = window.TowBox && TowBox.list ? await TowBox.list() : [];
+    const ids = opts && Array.isArray(opts.ids) ? opts.ids : null;
+    per = ids ? 'all' : 'this';
+    if (ids) { paidOnly = false; chosen = new Set(ids); } else { paidOnly = true; pickAll(); }
+    paintAll();
+    document.body.appendChild(panel); document.body.appendChild(view); // 서류함 위로 올린다(나중에 붙인 패널이 위에 보임)
     panel.hidden = false;
     document.documentElement.classList.add('doc-open');
-    try { history.pushState({ bx: 1, tx: 1 }, ''); } catch (e) {}
+    try { history.pushState(Object.assign({}, history.state || {}, { tx: 1 }), ''); } catch (e) {}
     $('.dbody', panel).scrollTop = 0;
   }
-  function hide() { panel.hidden = true; }
+  function hide() { panel.hidden = true; if (!document.querySelector('.docpanel:not([hidden])')) document.documentElement.classList.remove('doc-open'); }
   function close() { if (history.state && history.state.tx) history.back(); else hide(); }
 
   window.TowTax = { open, getType, setType };

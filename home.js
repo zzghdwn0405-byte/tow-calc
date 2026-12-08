@@ -53,6 +53,7 @@
     $('#hMore').addEventListener('click', () => { if (window.TowBox) TowBox.open(); });
     $('#hSetup').addEventListener('click', () => { if (window.TowSetup) TowSetup.open('setup'); });
     $('#hAbout').addEventListener('click', () => { if (window.TowSetup) TowSetup.open('about'); });
+    $('#hTax').addEventListener('click', () => { if (window.TowTax) TowTax.open(); });
     $('#hCt').addEventListener('click', () => { if (window.TowContacts) TowContacts.open(); });
     $('#hRecentList').addEventListener('click', e => { const b = e.target.closest('.bxit'); if (b && window.TowBox) TowBox.openView(b.dataset.id); });
     let t = 0;
@@ -65,7 +66,7 @@
     });
     window.addEventListener('popstate', () => {
       const s = history.state || {};
-      if (s.doc || s.cs || s.bx || s.ct || s.su || s.qs) return;   // 서류 화면은 각자 닫는다
+      if (s.doc || s.cs || s.bx || s.ct || s.su || s.qs || s.tx) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
       if (v !== cur) show(v);
     });

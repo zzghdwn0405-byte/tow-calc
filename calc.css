@@ -522,3 +522,24 @@ main.cols{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
 #tx #txCon{margin:0 0 12px}
 #tx .btn:disabled{opacity:.45}
 .dact .btn:disabled{opacity:.6}
+
+.htax{width:100%;margin-top:12px;min-height:84px;flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
+.htax svg{margin:0;flex:none}
+.htax b{flex:none}
+.htax small{flex:1 1 100%;margin-top:-6px;padding-left:48px}
+#tx .txhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 0 6px}
+#tx .txhead .suh{margin:0;font-size:16.5px}
+#tx .txbtns{display:flex;gap:6px}
+#tx .txbtns button{min-height:44px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line2);background:transparent;font-size:14px;font-weight:700;color:var(--ink2)}
+#tx .txrow{min-height:64px;margin:0 0 8px;align-items:center}
+#tx .txrow .cst{font-size:15.5px}
+#tx .txneed,#txView .txneed{font-style:normal;font-weight:700;color:#b3261e}
+#txView .txpv{padding:6px 16px 4px}
+#txView .txpv .suh{margin:10px 0 2px;font-size:16px}
+#txView .txpv p{margin:0 0 8px;font-size:14.5px;line-height:1.5}
+#txView .txamt b{font-variant-numeric:tabular-nums}
+#txView #txCon{margin:6px 0 4px}
+#txView .btn:disabled{opacity:.45}
+/* 세무 자료는 서류 보기(55) 위에 떠야 한다 */
+#tx{z-index:60}
+#txView{z-index:61}
