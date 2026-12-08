@@ -882,3 +882,7 @@ html[data-view="calc"] .dock .dk.doc small{color:#fff}
 .rc-now{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font-size:14.5px;font-weight:800}
 html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color:#7DB2FF}
 .cs-next{margin-top:10px}
+/* 인쇄 색상(컬러/흑백) 선택 */
+#docColor{grid-template-columns:1fr 1fr!important}
+#docColor button{text-align:center!important;justify-content:center}
+.dpaper .dcl{display:block;margin-top:14px}
