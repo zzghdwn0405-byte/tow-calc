@@ -119,6 +119,13 @@
     });
   }
 
+  /* 「보험담당자」 알약 — 이번 달 정산 오른쪽 아래. 누르면 서류함 안의 보험담당자 목록이 바로 열린다(index.html 은 건드리지 않고 여기서 붙인다) */
+  function mountMgr() {
+    const w = $('.hsum'); if (!w || $('#hMgr')) return;
+    w.insertAdjacentHTML('beforeend', '<button type="button" class="hmgr" id="hMgr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h11a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H7Z"/><path d="M7 3.5v17M4.5 8h3M4.5 12h3M4.5 16h3"/><circle cx="13.2" cy="10" r="2.1"/><path d="M9.8 16.2a3.4 3.4 0 0 1 6.8 0"/></svg>보험담당자</button>');
+    $('#hMgr').addEventListener('click', () => { if (window.TowBox && TowBox.openMg) TowBox.openMg(); });
+  }
+
   function bind() {
     $('#hCalc').addEventListener('click', () => go('calc'));
     $('#homeBtn').addEventListener('click', () => go('home'));
@@ -214,7 +221,7 @@
   GT.forEach(t => window.addEventListener(t, firstTouch, true));
   try { if (history.state && !history.state.tcRoot && !history.state.tcTop) history.replaceState(null, ''); } catch (e) {}
   browserNote();
-  mountBoard();
+  mountBoard(); mountMgr();
   bind();
   show('home');
   window.TowNav = { go, view: () => cur, refresh: renderHome };

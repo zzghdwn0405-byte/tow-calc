@@ -290,8 +290,6 @@
     arm($('#bxDel', view), '이 서류 지우기', async () => { if (!cur) return; const id = cur.id; await del(id); await phDelDoc(id).catch(() => 0); closeView(); await refresh(); A.toast('서류를 지웠습니다'); });
     window.addEventListener('popstate', () => {
       const s = history.state || {};
-      if (mg && !mg.hidden && !(s.bx >= 3)) hideMg();
-      else if (mg && !mg.hidden && s.bx === 3 && mgEdit) showMgList();
       if (view && !view.hidden && !(s.bx >= 2)) hideView();
       if (panel && !panel.hidden && !s.bx) hide();
     });
@@ -443,6 +441,11 @@
       if (b.id === 'mgSave') saveMg();
     });
     mg.addEventListener('keydown', e => { if (e.key === 'Escape') closeMg(); });
+    window.addEventListener('popstate', () => {   // 홈에서 바로 열 때는 서류함 화면이 없어서 여기서 직접 닫는다
+      const s = history.state || {};
+      if (!mg.hidden && !(s.bx >= 3)) hideMg();
+      else if (!mg.hidden && s.bx === 3 && mgEdit) showMgList();
+    });
   }
   function foot(html, cls) { const f = $('#mgFoot', mg); f.hidden = !html; f.className = 'dact ' + (cls || 'one'); f.innerHTML = html || ''; }
   function paintMg() {
@@ -482,8 +485,8 @@
     try { history.pushState({ bx: 3 }, ''); } catch (e) {}
     $('.dbody', mg).scrollTop = 0;
   }
-  function hideMg() { mg.hidden = true; mgEdit = null; if (panel && panel.hidden && (!view || view.hidden)) document.documentElement.classList.remove('doc-open'); }
+  function hideMg() { mg.hidden = true; mgEdit = null; if ((!panel || panel.hidden) && (!view || view.hidden)) document.documentElement.classList.remove('doc-open'); }
   function closeMg() { if (history.state && history.state.bx >= 3) history.back(); else hideMg(); }
 
-  window.TowBox = { editEnd, editing: () => editId, open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll }, count: async () => (await list()).length, KIND, itemHtml, stamp };
+  window.TowBox = { openMg, editEnd, editing: () => editId, open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll }, count: async () => (await list()).length, KIND, itemHtml, stamp };
 })();
