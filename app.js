@@ -401,7 +401,7 @@
     $('#plate').setAttribute('aria-busy', 'true');   // 올라가는 동안에는 숫자를 읽어 주지 않고 끝난 뒤 한 번만
     const t0 = performance.now(), D = 360;
     (function step(t) {
-      const p = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - p, 3);
+      const p = Math.max(0, Math.min(1, (t - t0) / D)), e = 1 - Math.pow(1 - p, 3);
       put(from + (n - from) * e);
       if (p < 1) totRaf = requestAnimationFrame(step); else { put(n); $('#plate').removeAttribute('aria-busy'); }
     })(t0);

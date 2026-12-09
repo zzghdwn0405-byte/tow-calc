@@ -1,6 +1,6 @@
 /* 견인비 계산기 서비스워커 — 인터넷이 약한 현장에서도 열리도록 화면·요금표·아이콘을 저장해 둔다.
    내용을 고치면 CACHE 이름(tow-calc-vN)과 app.js 의 APP_VERSION 을 같이 올린다. */
-const CACHE = 'tow-calc-v10-23';
+const CACHE = 'tow-calc-v10-24';
 const ASSETS = [
   './',
   './index.html',

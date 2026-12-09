@@ -957,3 +957,5 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 /* 서류 보기 — 오른쪽 위 「수정」 */
 #bxEdit{margin-left:auto;margin-right:14px;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font-size:16px;font-weight:800}
 #bxEdit[hidden]{display:none}
+#mgImp[hidden],#mgPasteW[hidden]{display:none}
+#mgPasteBox{display:block;width:100%;min-height:140px;margin:8px 0;padding:12px 14px;border:0;border-radius:14px;background:var(--wash,#F2F4F6);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
