@@ -255,7 +255,7 @@
           <button type="button" class="btn bxbtn" id="bxPay" hidden>입금 처리</button>
           <button type="button" class="btn ghost bxbtn" id="bxTaxOne" hidden>이 계산서만 세무 자료로 <small>한 건만 골라서 엑셀·홈택스 양식으로</small></button>
           <button type="button" class="dclear" id="bxDel">이 서류 지우기</button></div></div>
-      <footer class="dact"><button type="button" class="btn" id="bxSend">스캔본 보내기</button><button type="button" class="btn ghost" id="bxPdf">PDF</button><button type="button" class="btn ghost" id="bxPrint">인쇄</button><p class="dsendcap">카톡·문자로 보험담당자에게 보내기</p></footer>`;
+      <footer class="dact"><button type="button" class="btn dsend2" id="bxSend">스캔본 보내기<small>카톡·문자로 담당자 전송</small></button><button type="button" class="btn ghost" id="bxPdf">PDF</button><button type="button" class="btn ghost" id="bxPrint">인쇄</button></footer>`;
     document.body.appendChild(view);
 
     phui = photoUI($('#bxPho', view), () => (cur ? cur.id : ''));

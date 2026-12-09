@@ -645,7 +645,7 @@
           <p class="dnote">적어 둔 내용은 자동으로 이 폰에 저장돼요. 회사 정보와 견인차·작업자는 계속 남고, 이번 건 정보는 위 버튼으로 지울 수 있어요.</p>
         </div>
       </div>
-      <footer class="dact"><button type="button" class="btn" id="docShare">스캔본 보내기</button><button type="button" class="btn ghost" id="docSave">저장하기</button><button type="button" class="btn ghost" id="docPrint">인쇄</button><p class="dsendcap">카톡·문자로 보험담당자에게 보내기</p></footer>`;
+      <footer class="dact"><button type="button" class="btn dsend2" id="docShare">스캔본 보내기<small>카톡·문자로 담당자 전송</small></button><button type="button" class="btn ghost" id="docSave">저장하기</button><button type="button" class="btn ghost" id="docPrint">인쇄</button></footer>`;
     document.body.appendChild(panel);
     const pa = document.createElement('div');
     pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt="">';

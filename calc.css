@@ -952,5 +952,5 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 /* 서류 보기 — 오른쪽 위 「수정」 */
 #bxEdit{margin-left:auto;margin-right:14px;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font-size:16px;font-weight:800}
 #bxEdit[hidden]{display:none}
-
-.dact .dsendcap{grid-column:1/-1;margin:-2px 0 0;text-align:center;font-size:13px;font-weight:500;color:var(--ink2);line-height:1.4}
+.dact .btn.dsend2{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1.25;word-break:keep-all}
+html .dact .btn.dsend2 small{font-size:12px;font-weight:500;opacity:.85;letter-spacing:-.03em;white-space:nowrap}
