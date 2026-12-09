@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="light dark">
+<title>질문·건의 관리</title>
+<style>
+  :root{--bg:#F2F4F6;--card:#fff;--ink:#191F28;--ink2:#4E5968;--ink3:#6B7684;--line:#E5E8EB;--blue:#3182F6;--tint:#E8F3FF;--tint-ink:#1B64DA;--red:#E5484D;--wash:#F2F4F6}
+  @media (prefers-color-scheme:dark){:root{--bg:#0F1216;--card:#181C22;--ink:#F2F4F6;--ink2:#C3CAD4;--ink3:#9AA4B2;--line:rgba(255,255,255,.1);--tint:rgba(49,130,246,.2);--tint-ink:#8EBBFF;--wash:#0F1216}}
+  *{box-sizing:border-box}
+  body{margin:0;padding:calc(14px + env(safe-area-inset-top)) 14px calc(30px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+  main{max-width:640px;margin:0 auto}
+  h1{margin:6px 4px 4px;font-size:22px;font-weight:800;letter-spacing:-.04em}
+  .sub{margin:0 4px 16px;font-size:14.5px;color:var(--ink3)}
+  .card{margin:0 0 12px;padding:16px;border-radius:18px;background:var(--card)}
+  input,textarea,button{font:inherit;color:inherit}
+  input[type=password],textarea{display:block;width:100%;padding:12px 14px;border:0;border-radius:12px;background:var(--wash);font-size:16px}
+  textarea{min-height:96px;resize:vertical;line-height:1.55}
+  input:focus,textarea:focus{outline:2px solid var(--blue)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:700}
+  .btn.ghost{background:var(--tint);color:var(--tint-ink)}
+  .btn.del{background:transparent;color:var(--red);padding:0 10px}
+  .btn.del.armed{background:var(--red);color:#fff}
+  .btn:disabled{opacity:.55}
+  .row{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .row .grow{flex:1}
+  .msg{margin:10px 0 0;font-size:14.5px;font-weight:700;color:var(--red)}
+  .msg.ok{color:var(--tint-ink)}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:14px;color:var(--ink3)}
+  .chip{padding:3px 10px;border-radius:10px;background:var(--wash);color:var(--ink2);font-weight:700;font-size:13px}
+  .chip.ok{background:var(--tint);color:var(--tint-ink)}
+  .txt{margin:0 0 12px;white-space:pre-wrap;word-break:break-word}
+  label{display:block;margin:0 0 6px;font-size:14px;font-weight:700;color:var(--ink2)}
+  .empty{padding:30px 0;text-align:center;color:var(--ink3)}
+  .tabs{display:flex;gap:6px;margin:0 0 12px;padding:4px;border-radius:14px;background:var(--card)}
+  .tabs button{flex:1;min-height:40px;border:0;border-radius:11px;background:transparent;color:var(--ink3);font-weight:700}
+  .tabs button[aria-selected=true]{background:var(--tint);color:var(--tint-ink)}
+  .live{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 4px 10px;font-size:14px;color:var(--ink3)}
+  .live b{color:var(--ink);font-size:15px}
+  .st h2{margin:0 0 10px;font-size:16px;font-weight:800;letter-spacing:-.03em}
+  .grid{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+  .grid th,.grid td{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line)}
+  .grid th:first-child,.grid td:first-child{text-align:left;font-weight:700}
+  .grid thead th{font-size:13px;font-weight:700;color:var(--ink3)}
+  .grid tr:last-child td{border-bottom:0}
+  .bars{display:grid;gap:6px}
+  .bar{display:grid;grid-template-columns:54px 1fr 40px;gap:8px;align-items:center;font-size:13.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+  .bar i{display:block;height:12px;border-radius:6px;background:var(--blue)}
+  .bar b{color:var(--ink);text-align:right;font-weight:700}
+  .note{margin:8px 0 0;font-size:13px;color:var(--ink3)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>질문·건의 관리</h1>
+  <p class="sub">답변을 달거나 글을 지우는 곳이에요. 관리자 키는 이 화면을 닫으면 사라져요.</p>
+
+  <section class="card" id="login">
+    <label for="key">관리자 키</label>
+    <input id="key" type="password" autocomplete="current-password" placeholder="관리자 키를 넣어 주세요">
+    <div class="row"><button class="btn grow" id="go" type="button">들어가기</button></div>
+    <p class="msg" id="lmsg" role="alert" hidden></p>
+  </section>
+
+  <section id="admin" hidden>
+    <div class="row" style="margin:0 0 12px"><button class="btn ghost grow" id="reload" type="button">새로고침</button><button class="btn ghost" id="out" type="button">나가기</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" id="tPosts" aria-selected="true">글</button><button type="button" role="tab" id="tStats" aria-selected="false">통계</button></div>
+    <div id="pPosts">
+      <div id="list"></div>
+      <button class="btn ghost" id="more" type="button" style="width:100%" hidden>이전 글 더 보기</button>
+    </div>
+    <div id="pStats" class="st" hidden>
+      <div class="live"><span>한국 시간 <b id="stNow">-</b> · 15초마다 새로 고쳐요</span><span>최근 1시간 <b id="stLast">0</b>회</span></div>
+      <div class="card"><h2>기간별 사용 횟수</h2><table class="grid" id="stRange"></table></div>
+      <div class="card"><h2>사이트별 (전체 · 오늘)</h2><table class="grid" id="stSite"></table></div>
+      <div class="card"><h2>오늘 시간대별</h2><div class="bars" id="stHour"></div></div>
+      <div class="card"><h2>최근 14일</h2><div class="bars" id="stDay"></div></div>
+      <p class="note">횟수만 세어요. 서류 내용·금액·이름·차량번호·연락처·사진은 서버에 오지 않아요. 저장은 새 계산서가 서류함에 처음 담길 때 한 번, 나머지는 누른 횟수예요.</p>
+      <p class="msg" id="stMsg" role="status" hidden></p>
+    </div>
+  </section>
+</main>
+<script src="brand.js"></script>
+<script>
+(function () {
+  'use strict';
+  const API = String((window.TC_BRAND || {}).boardApi || '').replace(/\/+$/, '');
+  const $ = s => document.querySelector(s);
+  const CAT = { use: '사용법 질문', bug: '오류 신고', idea: '기능 건의' };
+  let KEY = '', items = [], more = false, busy = false;
+  try { KEY = sessionStorage.getItem('tcBoardKey') || ''; } catch (e) {}
+
+  const fmt = ms => { const d = new Date(ms), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); };
+  async function call(path, opt) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+    try {
+      const h = Object.assign({ 'x-admin-key': KEY }, (opt && opt.body) ? { 'content-type': 'application/json' } : {});
+      const r = await fetch(API + path, Object.assign({ cache: 'no-store', signal: ac.signal }, opt, { headers: h }));
+      let j = {}; try { j = await r.json(); } catch (e) {}
+      return { st: r.status, j };
+    } finally { clearTimeout(t); }
+  }
+  const say = (el, t, ok) => { el.textContent = t; el.className = 'msg' + (ok ? ' ok' : ''); el.hidden = !t; };
+
+  async function login() {
+    const lm = $('#lmsg'); say(lm, '');
+    if (!API) { say(lm, '게시판 서버 주소(brand.js 의 boardApi)가 비어 있어요.'); return; }
+    KEY = $('#key').value.trim(); if (!KEY) { say(lm, '관리자 키를 넣어 주세요.'); return; }
+    $('#go').disabled = true;
+    try {
+      const r = await call('/board/admin/ping');
+      if (r.st === 200) { try { sessionStorage.setItem('tcBoardKey', KEY); } catch (e) {} $('#key').value = ''; enter(); }
+      else if (r.st === 429) say(lm, '키를 여러 번 틀려서 잠시 막혔어요. 10분 뒤에 다시 해 주세요.');
+      else if (r.st === 401) say(lm, '관리자 키가 맞지 않아요.');
+      else if (r.st === 500) say(lm, '서버에 관리자 키가 설정되어 있지 않아요(12자 이상이어야 해요).');
+      else say(lm, '서버에 연결하지 못했어요.');
+    } catch (e) { say(lm, '서버에 연결하지 못했어요. 인터넷을 확인해 주세요.'); }
+    finally { $('#go').disabled = false; }
+  }
+  function enter() { $("#login").hidden = true; $("#admin").hidden = false; tab("posts"); load(true); }
+  function leave() { stopStats(); KEY = ''; try { sessionStorage.removeItem('tcBoardKey'); } catch (e) {} items = []; $('#list').textContent = ''; $('#admin').hidden = true; $('#login').hidden = false; }
+
+  async function load(reset) {
+    if (busy) return; busy = true;
+    try {
+      const before = reset || !items.length ? '' : '&before=' + items[items.length - 1].id;
+      const r = await fetch(API + '/board/list?limit=20' + before, { cache: 'no-store' }).then(x => x.json());
+      if (!r.ok) throw new Error('bad');
+      items = reset ? r.items : items.concat(r.items); more = !!r.more; paint();
+    } catch (e) { $('#list').innerHTML = '<p class="empty">목록을 불러오지 못했어요.</p>'; }
+    finally { busy = false; }
+  }
+  function paint() {
+    const box = $('#list'); box.textContent = '';
+    if (!items.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = '아직 올라온 글이 없어요.'; box.appendChild(p); }
+    items.forEach(it => box.appendChild(card(it)));
+    $('#more').hidden = !more;
+  }
+  function card(it) {
+    const c = document.createElement('div'); c.className = 'card';
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const chip = document.createElement('span'); chip.className = 'chip' + (it.answer ? ' ok' : ''); chip.textContent = it.answer ? '답변완료' : '확인중';
+    const cat = document.createElement('span'); cat.className = 'chip'; cat.textContent = CAT[it.cat] || it.cat;
+    const who = document.createElement('span'); who.textContent = (it.name || '이름 없음') + ' · ' + fmt(it.at) + ' · #' + it.id;
+    meta.append(chip, cat, who);
+    const t = document.createElement('p'); t.className = 'txt'; t.textContent = it.text;
+    const lab = document.createElement('label'); lab.textContent = '답변 (비우고 저장하면 답변이 지워져요)'; lab.htmlFor = 'a' + it.id;
+    const ta = document.createElement('textarea'); ta.id = 'a' + it.id; ta.maxLength = 1000; ta.value = it.answer || '';
+    const row = document.createElement('div'); row.className = 'row';
+    const save = document.createElement('button'); save.type = 'button'; save.className = 'btn grow'; save.textContent = '답변 저장';
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn del'; del.textContent = '글 삭제';
+    row.append(save, del);
+    const msg = document.createElement('p'); msg.className = 'msg'; msg.hidden = true; msg.setAttribute('role', 'status');
+    c.append(meta, t, lab, ta, row, msg);
+
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      try {
+        const r = await call('/board/admin/answer', { method: 'POST', body: JSON.stringify({ id: it.id, answer: ta.value }) });
+        if (r.st === 200 && r.j.changes) { it.answer = ta.value.trim(); it.answerAt = it.answer ? Date.now() : 0; chip.textContent = it.answer ? '답변완료' : '확인중'; chip.className = 'chip' + (it.answer ? ' ok' : ''); say(msg, it.answer ? '답변을 저장했어요.' : '답변을 지웠어요.', true); }
+        else if (r.st === 401 || r.st === 429) { say(msg, '관리자 키를 다시 넣어 주세요.'); leave(); }
+        else say(msg, (r.j && r.j.message) || '저장하지 못했어요. 글이 이미 지워졌을 수 있어요.');
+      } catch (e) { say(msg, '서버에 연결하지 못했어요.'); }
+      finally { save.disabled = false; }
+    });
+    let arm = 0;
+    del.addEventListener('click', async () => {
+      if (!arm) { del.classList.add('armed'); del.textContent = '한 번 더 누르면 지워요'; arm = setTimeout(() => { arm = 0; del.classList.remove('armed'); del.textContent = '글 삭제'; }, 3000); return; }
+      clearTimeout(arm); arm = 0; del.disabled = true;
+      try {
+        const r = await call('/board/admin/delete', { method: 'POST', body: JSON.stringify({ id: it.id }) });
+        if (r.st === 200) { items = items.filter(x => x.id !== it.id); c.remove(); if (!items.length) paint(); }
+        else if (r.st === 401 || r.st === 429) { say(msg, '관리자 키를 다시 넣어 주세요.'); leave(); }
+        else { del.disabled = false; del.classList.remove('armed'); del.textContent = '글 삭제'; say(msg, '지우지 못했어요.'); }
+      } catch (e) { del.disabled = false; del.classList.remove('armed'); del.textContent = '글 삭제'; say(msg, '서버에 연결하지 못했어요.'); }
+    });
+    return c;
+  }
+
+  /* ── 통계 ── */
+  const EV = [['save', '계산서 저장'], ['share', '스캔본 보내기'], ['pdf', 'PDF'], ['print', '인쇄']];
+  let stTimer = 0, stBusy = false;
+  const nf = n => Number(n || 0).toLocaleString('ko-KR');
+  function tab(which) {
+    const st = which === 'stats';
+    $('#tPosts').setAttribute('aria-selected', String(!st)); $('#tStats').setAttribute('aria-selected', String(st));
+    $('#pPosts').hidden = st; $('#pStats').hidden = !st;
+    if (st) { loadStats(); clearInterval(stTimer); stTimer = setInterval(() => { if (!document.hidden) loadStats(); }, 15000); } else stopStats();
+  }
+  function stopStats() { clearInterval(stTimer); stTimer = 0; }
+  function cell(tag, text) { const e = document.createElement(tag); e.textContent = text; return e; }
+  function table(el, head, rows) {
+    el.textContent = '';
+    const th = document.createElement('thead'), tr = document.createElement('tr');
+    head.forEach(h => tr.appendChild(cell('th', h))); th.appendChild(tr); el.appendChild(th);
+    const tb = document.createElement('tbody');
+    rows.forEach(r => { const x = document.createElement('tr'); r.forEach((v, i) => x.appendChild(cell('td', i ? nf(v) : v))); tb.appendChild(x); });
+    el.appendChild(tb);
+  }
+  function bars(el, keys, label, data) {
+    el.textContent = '';
+    const tot = k => EV.reduce((a, e) => a + ((data[k] || {})[e[0]] || 0), 0), mx = Math.max(1, ...keys.map(tot));
+    keys.forEach(k => {
+      const n = tot(k), row = document.createElement('div'); row.className = 'bar';
+      const i = document.createElement('i'); i.style.width = Math.max(n ? 2 : 0, Math.round(n / mx * 100)) + '%';
+      const w = document.createElement('div'); w.appendChild(i);
+      row.append(cell('span', label(k)), w, cell('b', nf(n))); el.appendChild(row);
+    });
+  }
+  async function loadStats() {
+    if (stBusy) return; stBusy = true; const m = $('#stMsg');
+    try {
+      const r = await call('/board/admin/stats');
+      if (r.st === 401 || r.st === 429) { leave(); return; }
+      if (r.st !== 200 || !r.j.ok) throw new Error('bad');
+      const j = r.j; say(m, '');
+      $('#stNow').textContent = j.now.slice(5, 10).replace('-', '월 ') + '일 ' + j.now.slice(11) + '시'; $('#stLast').textContent = nf(j.lastHour);
+      const R = j.ranges, sum = o => EV.reduce((a, e) => a + (o[e[0]] || 0), 0);
+      table($('#stRange'), ['기간'].concat(EV.map(e => e[1])), [['오늘', R.today], ['최근 7일', R.week], ['이번 달', R.month], ['전체', R.all]].map(x => [x[0]].concat(EV.map(e => x[1][e[0]]))));
+      const sites = Object.keys(j.bySite).sort((a, b) => sum(j.bySite[b].all) - sum(j.bySite[a].all));
+      table($('#stSite'), ['사이트', '전체', '오늘'], sites.length ? sites.map(k => [k, sum(j.bySite[k].all), sum(j.bySite[k].today)]) : [['아직 없어요', 0, 0]]);
+      const hrs = []; for (let h = 0; h <= Number(j.now.slice(11)); h++) hrs.push(String(h).padStart(2, '0'));
+      bars($('#stHour'), hrs, k => k + '시', j.hourly);
+      const days = []; for (let d = 13; d >= 0; d--) { const t = new Date(Date.UTC(+j.now.slice(0, 4), +j.now.slice(5, 7) - 1, +j.now.slice(8, 10)) - d * 86400000); days.push(t.toISOString().slice(0, 10)); }
+      bars($('#stDay'), days, k => k.slice(5).replace('-', '/'), j.daily);
+    } catch (e) { say(m, '통계를 불러오지 못했어요. 15초 뒤에 다시 시도해요.'); }
+    finally { stBusy = false; }
+  }
+  $('#tPosts').addEventListener('click', () => tab('posts'));
+  $('#tStats').addEventListener('click', () => tab('stats'));
+  $('#go').addEventListener('click', login);
+  $('#key').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+  $('#reload').addEventListener('click', () => { if ($('#pStats').hidden) load(true); else loadStats(); });
+  $('#more').addEventListener('click', () => load(false));
+  $('#out').addEventListener('click', leave);
+  if (KEY && API) { call('/board/admin/ping').then(r => { if (r.st === 200) enter(); else leave(); }).catch(leave); }
+})();
+</script>
+</body>
+</html>

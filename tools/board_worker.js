@@ -15,15 +15,18 @@
    요청(모두 JSON):
      GET  /board/list?limit=10&before=글번호    →  { ok, items:[{id,name,cat,text,at,answer,answerAt}], more }   (최신이 먼저)
      POST /board/post   { name, cat, text, hp } →  { ok, item }  · 실패: { error, message, retry? }
+     POST /board/stat   { c:{save,share,pdf,print:횟수}, lid } →  { ok }   (사용 횟수만 더해 둠 — 내용·금액·번호는 오지 않아요)
      관리자(헤더 x-admin-key):
      GET  /board/admin/ping                     →  { ok }            (키가 맞는지 확인)
      POST /board/admin/answer { id, answer }    →  { ok }            (answer 를 비우면 답변 지움)
      POST /board/admin/delete { id }            →  { ok }
+     GET  /board/admin/stats                    →  { ok, now, ranges:{today,week,month,all}, bySite, daily, hourly, lastHour }
    점검:  node tools/test_board_worker.mjs   (진짜 SQLite 로 등록·제한·관리자 동작을 확인)               */
 
 const CATS = ['use', 'bug', 'idea'];
+const EVS = ['save', 'share', 'pdf', 'print'];   // 세는 것: 계산서 저장·스캔본 보내기·PDF·인쇄(횟수만)
 const LIM = { name: 12, text: 500, min: 2, answer: 1000 };
-const RATE = { gapMs: 60 * 1000, perDay: 10, perHour: 150, failMax: 5, failMs: 10 * 60 * 1000 };
+const RATE = { gapMs: 60 * 1000, perDay: 10, perHour: 150, statHour: 300, failMax: 5, failMs: 10 * 60 * 1000 };
 
 /* ── 글 검사 ── */
 const clean = (s, keepNl) => String(s == null ? '' : s).normalize('NFC')
@@ -73,6 +76,26 @@ function same(a, b) {   // 길이가 달라도 같은 시간이 걸리게 비교
 const toItem = r => ({ id: r.id, name: r.name || '', cat: r.cat, text: r.text, at: r.at, answer: r.answer || '', answerAt: r.answer_at || 0 });
 async function body(req) { try { const t = await req.text(); if (t.length > 8000) return null; return JSON.parse(t || '{}'); } catch (e) { return null; } }
 
+
+/* ── 사용 횟수(통계) — 횟수만 세요. 금액·이름·번호·사진은 받지도 저장하지도 않아요 ── */
+const kst = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 13).replace('T', ' ');   // 'YYYY-MM-DD HH' (한국 시간)
+const siteOf = (origin, lid) => {
+  let h = ''; try { h = new URL(origin).hostname; } catch (e) {}
+  const l = String(lid == null ? '' : lid).replace(/[^0-9A-Za-z가-힣_-]/g, '').slice(0, 16);
+  return (h + (l ? ':' + l : '')).slice(0, 60);
+};
+function statCounts(c) {
+  const out = {}; let sum = 0;
+  if (!c || typeof c !== 'object') return null;
+  for (const k of EVS) { const n = Math.floor(Number(c[k])); if (n > 0) { out[k] = Math.min(n, 50); sum += out[k]; } }
+  return sum ? { out, sum } : null;
+}
+async function statRanges(DB, now) {
+  const t = kst(now), day = t.slice(0, 10), d7 = kst(now - 6 * 86400000).slice(0, 10), mon = t.slice(0, 7);
+  const sum = async from => { const o = {}; for (const e of EVS) o[e] = 0; const r = await DB.prepare('SELECT ev, SUM(n) AS n FROM stats WHERE ts >= ? GROUP BY ev').bind(from).all(); (r.results || []).forEach(x => { if (x.ev in o) o[x.ev] = x.n; }); return o; };
+  return { today: await sum(day), week: await sum(d7), month: await sum(mon), all: await sum('') };
+}
+
 /* ── 관리자 ── */
 async function adminOk(req, env, ip) {
   if (!env.ADMIN_KEY || String(env.ADMIN_KEY).length < 12) return { st: 500, error: 'no key' };
@@ -120,10 +143,33 @@ export default {
         const row = await env.DB.prepare('INSERT INTO posts (name, cat, text, at, ip) VALUES (?, ?, ?, ?, ?) RETURNING id, name, cat, text, at, answer, answer_at').bind(v.name, v.cat, v.text, now, ip).first();
         return J({ ok: true, item: toItem(row) }, 200, cors);
       }
+      if (req.method === 'POST' && path === '/board/stat') {
+        if (!origin) return J({ error: 'origin' }, 403, cors);   // 허용된 사이트에서 온 것만 센다
+        const b = await body(req), c = b && statCounts(b.c);
+        if (!c) return J({ error: 'bad' }, 400, cors);
+        const hr = kst(now), lim = await env.DB.prepare('INSERT INTO statlim (ip, h, n) VALUES (?, ?, ?) ON CONFLICT(ip, h) DO UPDATE SET n = n + excluded.n RETURNING n').bind(ip, hr, c.sum).first();
+        if (lim && lim.n > RATE.statHour) return J({ ok: true }, 200, cors);   // 한 곳에서 너무 많이 보내면 조용히 무시(사용자에겐 영향 없음)
+        const site = siteOf(origin, b.lid);
+        for (const e of Object.keys(c.out)) await env.DB.prepare('INSERT INTO stats (ts, site, ev, n) VALUES (?, ?, ?, ?) ON CONFLICT(ts, site, ev) DO UPDATE SET n = n + excluded.n').bind(hr, site, e, c.out[e]).run();
+        if (Math.random() < 0.02) await env.DB.prepare('DELETE FROM statlim WHERE h < ?').bind(kst(now - 2 * 3600000)).run();
+        return J({ ok: true }, 200, cors);
+      }
       if (path.startsWith('/board/admin/')) {
         const a = await adminOk(req, env, ip);
         if (!a.ok) return J({ error: a.error, retry: a.retry }, a.st, cors);
         if (req.method === 'GET' && path === '/board/admin/ping') return J({ ok: true }, 200, cors);
+        if (req.method === 'GET' && path === '/board/admin/stats') {
+          const DB = env.DB, t = kst(now), day = t.slice(0, 10);
+          const ranges = await statRanges(DB, now);
+          const bs = await DB.prepare('SELECT site, ev, SUM(n) AS n, SUM(CASE WHEN ts >= ? THEN n ELSE 0 END) AS today FROM stats GROUP BY site, ev').bind(day).all();
+          const bySite = {}; (bs.results || []).forEach(x => { const o = bySite[x.site] || (bySite[x.site] = { all: {}, today: {} }); o.all[x.ev] = x.n; o.today[x.ev] = x.today; });
+          const dr = await DB.prepare('SELECT substr(ts, 1, 10) AS d, ev, SUM(n) AS n FROM stats WHERE ts >= ? GROUP BY d, ev ORDER BY d').bind(kst(now - 13 * 86400000).slice(0, 10)).all();
+          const daily = {}; (dr.results || []).forEach(x => { (daily[x.d] || (daily[x.d] = {}))[x.ev] = x.n; });
+          const hr = await DB.prepare('SELECT substr(ts, 12, 2) AS h, ev, SUM(n) AS n FROM stats WHERE ts >= ? GROUP BY h, ev ORDER BY h').bind(day).all();
+          const hourly = {}; (hr.results || []).forEach(x => { (hourly[x.h] || (hourly[x.h] = {}))[x.ev] = x.n; });
+          const lh = await DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM stats WHERE ts >= ?').bind(kst(now - 3600000)).first();
+          return J({ ok: true, now: t, ranges, bySite, daily, hourly, lastHour: (lh && lh.n) || 0 }, 200, cors);
+        }
         if (req.method === 'POST' && (path === '/board/admin/answer' || path === '/board/admin/delete')) {
           const b = await body(req), id = b && parseInt(b.id, 10);
           if (!id) return J({ error: 'bad', message: '글 번호가 없어요.' }, 400, cors);

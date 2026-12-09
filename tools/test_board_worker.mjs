@@ -90,5 +90,39 @@ r = await call('GET', '/board/nothing'); eq(r.st, 404, '없는 주소');
 const opt = await worker.fetch(new Request('https://w.test/board/post', { method: 'OPTIONS', headers: { origin: O } }), env);
 eq([opt.status, opt.headers.get('access-control-allow-methods')], [204, 'GET, POST'], 'OPTIONS');
 
+
+// ── 사용 횟수(통계)
+const K = 'test-admin-key-1234';
+ipn = 200;
+r = await call('POST', '/board/stat', { body: { c: { save: 1, share: 2 }, lid: 'A-01' } }); eq([r.st, r.j.ok], [200, true], '횟수 보내기');
+r = await call('POST', '/board/stat', { body: { c: { print: 1, pdf: 1, evil: 9, save: -3 } } }); eq([r.st, r.j.ok], [200, true], '모르는 항목·음수는 무시하고 받음');
+r = await call('POST', '/board/stat', { body: { c: { evil: 5 } } }); eq([r.st, r.j.error], [400, 'bad'], '셀 것이 없으면 거절');
+r = await call('POST', '/board/stat', { body: { c: { save: 1 } }, origin: 'https://evil.example' }); eq(r.st, 403, '허용 안 된 사이트');
+r = await call('POST', '/board/stat', { body: { c: { save: 1 } }, origin: null }); eq(r.st, 403, 'Origin 없음');
+r = await call('POST', '/board/stat', { body: { c: { save: 999 } } }); eq(r.j.ok, true, '큰 숫자는 50으로 줄여 받음');
+r = await call('GET', '/board/admin/stats'); eq(r.st, 401, '키 없이 통계 못 봄');
+r = await call('GET', '/board/admin/stats', { key: K });
+eq([r.st, r.j.ok], [200, true], '통계 조회');
+eq(r.j.ranges.all, { save: 51, share: 2, pdf: 1, print: 1 }, '전체 합계(저장 1+50)');
+eq(r.j.ranges.today, r.j.ranges.all, '오늘 합계');
+eq(Object.keys(r.j.bySite).sort(), ['good.example', 'good.example:A-01'], '사이트별 구분(사용 번호 포함)');
+eq(r.j.bySite['good.example:A-01'].all, { save: 1, share: 2 }, '사이트별 횟수');
+eq(r.j.lastHour, 55, '최근 1시간');
+ok(Object.keys(r.j.daily).length === 1 && Object.keys(r.j.hourly).length === 1, '일별·시간별 묶음');
+ok(/^\d{4}-\d\d-\d\d \d\d$/.test(r.j.now), '한국 시간 표기');
+const dump = JSON.stringify(db.prepare('SELECT * FROM stats').all()) + JSON.stringify(db.prepare('SELECT * FROM statlim').all());
+ok(!/1\.1\.1\./.test(dump), '통계에 IP 원문 없음');
+// 옛 시간대 합산(기간 구분)
+db.prepare("INSERT INTO stats VALUES ('2020-01-01 10','old.example','print',7)").run();
+r = await call('GET', '/board/admin/stats', { key: K });
+eq([r.j.ranges.all.print, r.j.ranges.today.print, r.j.ranges.month.print], [8, 1, 1], '오래된 횟수는 전체에만');
+// 한 곳에서 시간당 300 넘게 보내기
+ipn = 300; let acc = 0; for (let i = 0; i < 10; i++) { await call('POST', '/board/stat', { body: { c: { save: 50, share: 50 } } }); }
+r = await call('GET', '/board/admin/stats', { key: K });
+eq(r.j.ranges.all.save + r.j.ranges.all.share, 51 + 2 + 300, '한 곳에서 시간당 300까지만 셈');
+ipn = 301; r = await call('POST', '/board/stat', { body: { c: { save: 1 }, lid: '<script>한글ok;!!' } });
+r = await call('GET', '/board/admin/stats', { key: K });
+ok(Object.keys(r.j.bySite).includes('good.example:script한글ok'), '사용 번호는 글자만 남김');
+
 console.log(fail ? '게시판 Worker 점검 — 통과 ' + pass + ' / 실패 ' + fail : '게시판 Worker 점검 — 통과 ' + pass + ' / 실패 0');
 process.exit(fail ? 1 : 0);

@@ -6,6 +6,7 @@
   if (!A || !D || !D.util) return;
   const U = D.util;
   const $ = (s, r) => (r || document).querySelector(s);
+  const stat = ev => { try { if (window.TowStat) TowStat.hit(ev); } catch (e) {} };   // 사용 횟수만 센다(내용은 안 보냄)
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const num = n => Number(n).toLocaleString('ko-KR');
   const KIND = { consent: '구난동의서', bill: '표준계산서' };
@@ -132,6 +133,7 @@
       const old = await run('readonly', s => s.get(meta.id));   // 같은 계산서를 다시 보내도 입금 상태는 그대로 둔다
       if (old && old.paid) { meta.paid = old.paid; meta.paidAt = old.paidAt; }
       await put(meta);
+      if (meta.type === 'bill' && !old) stat('save');   // 새 계산서가 서류함에 처음 저장될 때 한 번(같은 계산서를 다시 보내거나 고쳐 저장해도 늘지 않는다)
       if (meta.type === 'bill') await phMove('draft', meta.id).catch(() => 0);   // 계산서 화면에서 붙인 사진을 이 계산서로 옮긴다
       refresh(); return true;
     } catch (e) { return false; }
@@ -362,6 +364,7 @@
         const r = ph.length ? await U.deliverMany([{ blob: cur.blob, name: nameOf(cur) + '.png' }].concat(ph.map((p, i) => ({ blob: p.blob, name: phName(cur, i) }))), title)
           : await U.deliver(cur.blob, nameOf(cur) + '.png', title);
         if (r === 'saved') A.toast(ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다');
+        if (r !== 'cancel') stat('share');
       } else {
         const bmp = await createImageBitmap(cur.blob);
         const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
@@ -370,11 +373,13 @@
         const pdf = U.pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), c.width, c.height);
         const r = await U.deliver(pdf, nameOf(cur) + '.pdf', title);
         if (r === 'saved') A.toast('PDF를 저장했습니다');
+        if (r !== 'cancel') stat('pdf');
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
   function doPrint() {
     if (!cur) return;
+    stat('print');
     let pa = $('#printArea');
     if (!pa) { pa = document.createElement('div'); pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt="">'; document.body.appendChild(pa); }
     const img = $('#printImg'), url = URL.createObjectURL(cur.blob);

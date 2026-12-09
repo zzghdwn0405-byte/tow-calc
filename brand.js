@@ -12,7 +12,9 @@
               kakaoKey 가 비어 있으면 버튼은 보이지 않는다(배포할 때 키를 채워 넣는다).
    weatherApi : 홈 「날씨 · 기상특보」 카드의 중계기 주소(tools/kma_worker.js 를 Cloudflare Worker 로 올린 주소, 끝에 / 없이).
                 비우면 카드에 「중계기 연결 전」이라고 나오고 기상청 링크만 보인다. 기상청 인증키는 Worker 에만 둔다.
-   weather : false 로 두면 날씨 카드를 숨긴다. */
+   weather : false 로 두면 날씨 카드를 숨긴다.
+   boardApi : 홈 「질문·건의」 게시판 서버 주소(tools/board_worker.js 를 Cloudflare Worker + D1 로 올린 주소, 끝에 / 없이).
+              비우면 홈에 「질문·건의」 단추가 나오지 않는다. 관리자 키는 Worker 에만 둔다(앱·저장소에 넣지 않는다). */
 window.TC_BRAND = {
   edition: 'own',
   defaultCompany: '경신공업사',
@@ -21,5 +23,6 @@ window.TC_BRAND = {
   support: '',
   geo: 'kr',
   weatherApi: 'https://tc-weather.zzghdwn0405.workers.dev',
+  boardApi: 'https://tc-board.zzghdwn0405.workers.dev',
   kakaoKey: '4c211b46db7ad1e02e52e1133b6509b9'
 };

@@ -100,6 +100,25 @@
     const f = gear.querySelector('[data-a]'); if (f) f.focus();
   }
 
+  /* 「질문·건의」 알약 — 날짜 줄 오른쪽(톱니바퀴 왼쪽). brand.js 의 boardApi 가 있을 때만 나오고, board.js 는 처음 누를 때 불러온다 */
+  function mountBoard() {
+    const B = window.TC_BRAND || {}, g = $('#hGear');
+    if (!B.boardApi || !g || $('#hBoard')) return;
+    const w = document.createElement('span'); w.className = 'hhr';
+    g.parentNode.replaceChild(w, g);
+    w.insertAdjacentHTML('beforeend', '<button type="button" class="hboard" id="hBoard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg>질문·건의</button>');
+    w.appendChild(g);
+    let busy = false;
+    $('#hBoard').addEventListener('click', () => {
+      if (window.TowBoard) { TowBoard.open(); return; }
+      if (busy) return; busy = true;
+      const s = document.createElement('script'); s.src = 'board.js';
+      s.onload = () => { busy = false; if (window.TowBoard) TowBoard.open(); };
+      s.onerror = () => { busy = false; s.remove(); A.toast('게시판을 불러오지 못했습니다. 인터넷을 확인해 주세요'); };
+      document.head.appendChild(s);
+    });
+  }
+
   function bind() {
     $('#hCalc').addEventListener('click', () => go('calc'));
     $('#homeBtn').addEventListener('click', () => go('home'));
@@ -130,7 +149,7 @@
     });
     window.addEventListener('popstate', () => {
       const s = history.state || {};
-      if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx) return;   // 서류 화면은 각자 닫는다
+      if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx || s.bd) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
       if (v !== cur) show(v);
     });
@@ -150,6 +169,7 @@
 
   try { history.replaceState(null, ''); } catch (e) {}
   browserNote();
+  mountBoard();
   bind();
   show('home');
   window.TowNav = { go, view: () => cur, refresh: renderHome };

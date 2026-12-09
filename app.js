@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const F = window.TowFee;
-  const APP_VERSION = 'v10';   // sw.js 캐시 이름(tow-calc-vN)·index.html 의 app-ver 와 항상 같이 올린다
+  const APP_VERSION = 'v11';   // sw.js 캐시 이름(tow-calc-vN)·index.html 의 app-ver 와 항상 같이 올린다
   /* 옛 화면 자동 해제 — 첫 화면(index.html)만 옛 캐시에 묶여 새 코드와 안 맞으면(app-ver 가 다르면) 이 앱의 저장된 캐시와 서비스워커를
      지우고 딱 한 번만 새로고침한다. 온라인일 때만 하고, 서류·내 정보(localStorage·IndexedDB)는 건드리지 않는다. */
   try {
@@ -18,6 +18,36 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const won = F.won;
+
+  /* 사용 횟수 — 저장·스캔본 보내기·PDF·인쇄를 눌렀다는 「횟수」만 세어 서버(brand.js 의 boardApi)로 보낸다. 서류 내용·금액·번호·사진은 보내지 않는다.
+     폰에 잠시 쌓았다가 보내고, 못 보내면 다음에 다시 보낸다. boardApi 가 비어 있으면 아무것도 안 한다. */
+  window.TowStat = (function () {
+    const K = 'tc.stq', EV = ['save', 'share', 'pdf', 'print'];
+    let tm = 0, busy = false;
+    const api = () => { const b = window.TC_BRAND; return b && b.boardApi ? String(b.boardApi).replace(/\/+$/, '') : ''; };
+    const get = () => { try { const o = JSON.parse(localStorage.getItem(K) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+    const put = o => { try { localStorage.setItem(K, JSON.stringify(o)); } catch (e) {} };
+    function flush() {
+      const u = api(); if (!u || busy || navigator.onLine === false) return;
+      const q = get(), c = {}; let any = false;
+      EV.forEach(k => { const n = Math.floor(q[k]); if (n > 0) { c[k] = Math.min(n, 50); any = true; } });
+      if (!any) return;
+      busy = true;
+      fetch(u + '/board/stat', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ c, lid: (window.TC_BRAND && TC_BRAND.licenseId) || '' }), keepalive: true })
+        .then(r => { if (r.ok || r.status === 400 || r.status === 403) { const q2 = get(); EV.forEach(k => { if (c[k]) q2[k] = Math.max(0, (q2[k] || 0) - c[k]); if (!q2[k]) delete q2[k]; }); put(q2); } })
+        .catch(() => {}).then(() => { busy = false; });
+    }
+    function hit(ev) {
+      try {
+        if (EV.indexOf(ev) < 0 || !api()) return;
+        const q = get(); q[ev] = Math.min(500, (q[ev] || 0) + 1); put(q);
+        clearTimeout(tm); tm = setTimeout(flush, 4000);
+      } catch (e) {}
+    }
+    window.addEventListener('pagehide', flush);
+    setTimeout(flush, 6000);
+    return { hit, flush };
+  })();
 
   const S = {
     passenger: true, tier: 1, mode: 'tow', km: '',

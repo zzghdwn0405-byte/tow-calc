@@ -6,6 +6,7 @@
   const A = window.TowApp, F = window.TowFee;
   if (!A || !F) return;
   const $ = (s, r) => (r || document).querySelector(s);
+  const stat = ev => { try { if (window.TowStat) TowStat.hit(ev); } catch (e) {} };   // 사용 횟수만 센다(내용은 안 보냄)
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const W = 2480, H = 3508, K = W / 1748;          // A4 비율(= A5 와 같은 비율) 고해상도 캔버스, 양식 기준 좌표 → 픽셀 배율
   const FONT = "'Pretendard','Noto Sans CJK KR','Malgun Gothic',-apple-system,sans-serif";
@@ -760,6 +761,7 @@
         const r = ph.length ? await deliverMany([{ blob: bill, name: name + '.png' }].concat(ph.map((p, i) => ({ blob: p.blob, name: TowBox.phName({ ts: Date.now(), carNo: P.carNo }, i) }))))
           : await deliver(bill, name + '.png');
         if (r === 'saved') A.toast((ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다') + (whyNot ? ' — ' + whyNot : ''));
+        if (r !== 'cancel') stat('share');
         if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
       } else {
         const bill = await billFor();
@@ -770,6 +772,7 @@
         const pdf = pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), src.width, src.height);
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
+        if (r !== 'cancel') stat('pdf');
         if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
@@ -815,6 +818,7 @@
     window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
     img.src = url;
     if (a4 && /Android/i.test(navigator.userAgent)) A.toast('인쇄 화면에서 방향을 「가로」로 바꿔 주세요');   // 안드로이드 인쇄 화면은 종이 방향을 앱이 정할 수 없다
+    stat('print');
     if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 

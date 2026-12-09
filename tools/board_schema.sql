@@ -19,3 +19,19 @@ CREATE TABLE IF NOT EXISTS fails (
   n  INTEGER NOT NULL,
   t  INTEGER NOT NULL
 );
+
+-- 사용 횟수(통계) — 한국 시간 1시간 단위로 횟수만 더해요. 내용·금액·이름·번호는 저장하지 않아요.
+CREATE TABLE IF NOT EXISTS stats (
+  ts   TEXT    NOT NULL,                     -- 'YYYY-MM-DD HH' (한국 시간)
+  site TEXT    NOT NULL,                     -- 사이트 주소(+사용 번호)
+  ev   TEXT    NOT NULL,                     -- save 저장 / share 스캔본 보내기 / pdf / print 인쇄
+  n    INTEGER NOT NULL,
+  PRIMARY KEY (ts, site, ev)
+);
+-- 통계 도배 막기(IP 해시, 1시간 단위 — 지난 것은 지워요)
+CREATE TABLE IF NOT EXISTS statlim (
+  ip TEXT NOT NULL,
+  h  TEXT NOT NULL,
+  n  INTEGER NOT NULL,
+  PRIMARY KEY (ip, h)
+);

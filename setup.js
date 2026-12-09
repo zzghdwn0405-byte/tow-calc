@@ -26,6 +26,7 @@
       ? '「내 위치로 채우기」는 누를 때만 현재 좌표를 주소로 바꾸려고 지도 서비스(카카오 지도)로 보내요. 좌표를 저장하지 않고, 넣어진 주소는 근처 주소이니 화면에 같이 나오는 좌표·오차·지도로 꼭 확인해 주세요.'
       : '견인 출발지·도착지 주소는 사용자가 직접 적는 내용이에요. 이 앱은 폰의 위치(GPS)로 주소를 자동 입력하지 않고, 위치 정보를 읽지도 않아요.',
     '보험사 연락처 번호는 바뀔 수 있어요. 통화 전에 확인하시고, 다르면 직접 고쳐 주세요.',
+    (window.TC_BRAND && TC_BRAND.boardApi) ? '「질문·건의」 게시판에 올린 글(이름·분류·내용)은 서버에 저장되고 다른 사용자에게도 보여요. 번호판·전화번호 같은 개인 정보는 적지 마세요. 서류·연락처는 게시판으로 보내지 않아요.' : '',
     '계산 결과와 서류의 정확성·법적 효력은 제작자가 보증하지 않으며, 최종 청구와 서류 보관의 책임은 사용자에게 있어요.'
   ];
   let su = null, ab = null, first = false;
@@ -51,7 +52,7 @@
         </div></div>
         <div id="suFirst" hidden>
           <h3 class="suh">쓰기 전에 읽어 주세요</h3>
-          <ul class="sunote">${NOTICE.map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
+          <ul class="sunote">${NOTICE.filter(Boolean).map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
           <label class="cs-ck" for="suAgree"><input id="suAgree" type="checkbox"><span class="ckb"></span><span class="cst">위 안내를 읽었어요.</span></label>
         </div>
       </div></div>
@@ -127,7 +128,8 @@
       <div class="dbody"><div class="dform">
         <dl class="abrows">${rows.map(r => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('')}</dl>
         <h3 class="suh">유의사항</h3>
-        <ul class="sunote">${NOTICE.map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
+        <ul class="sunote">${NOTICE.filter(Boolean).map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
+        ${(window.TC_BRAND && TC_BRAND.boardApi) ? '<h3 class="suh">사용 횟수</h3><ul class="sunote"><li>서비스 개선을 위해 계산서 저장·전송·인쇄 같은 사용 횟수만 익명으로 집계합니다. 서류 내용·금액·차량번호·연락처·사진은 보내지 않습니다.</li></ul>' : ''}
         <h3 class="suh">출처와 글꼴</h3>
         <ul class="sunote"><li>요금: 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행).</li>${(window.TC_BRAND && TC_BRAND.geo === 'osm') ? '<li>주소 변환: © OpenStreetMap contributors (Nominatim).</li>' : (krOn() ? '<li>주소 변환: 카카오 지도 API.</li>' : '')}<li>글꼴: Pretendard (SIL Open Font License 1.1, © Kil Hyung-jin · Adobe).</li></ul>
         <button type="button" class="btn ghost bxbtn" id="abLog">업데이트 내역 보기</button>
