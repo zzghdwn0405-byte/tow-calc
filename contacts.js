@@ -86,7 +86,7 @@
     $('.dbody', panel).scrollTop = 0;
     $('#ctClose', panel).focus();
   }
-  function hide() { panel.hidden = true; document.documentElement.classList.remove('doc-open'); }
+  function hide() { panel.hidden = true; if (!document.querySelector('.docpanel:not([hidden])')) document.documentElement.classList.remove('doc-open'); }
   function close() { if (history.state && history.state.ct) history.back(); else hide(); }
 
   window.TowContacts = { open, close, defaults: DEFAULTS };

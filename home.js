@@ -1,4 +1,4 @@
-/* 홈 화면과 화면 이동 — 앱을 열면 홈(계산하기 · 구난동의서 · 표준계산서 · 내 서류함 · 보험사 연락처)이 나오고,
+/* 홈 화면과 화면 이동 — 앱을 열면 홈(계산하기 · 구난동의서 · 표준계산서 · 내 서류함 · 정산 · 현장 사진 · 요금표)이 나오고,
    「계산하기」를 누르면 계산 화면으로 간다. 뒤로가기는 계산 → 홈 순서로 돌아온다. */
 (function () {
   'use strict';
@@ -53,6 +53,7 @@
     if (!window.TowBox) return;
     const items = await TowBox.list();
     $('#hBoxSub').textContent = items.length ? items.length + '건 저장됨' : '서명받은 서류가 여기에 쌓여요';
+    const ms = $('#hMnSsub'); if (ms) { const n = items.filter(m => m.type === 'bill' && !m.paid).length; ms.textContent = n ? '미입금 ' + n + '건' : '정산 보기'; ms.classList.toggle('un', n > 0); }
     const box = $('#hRecent');
     box.hidden = !items.length;
     $('#hRecentList').innerHTML = items.slice(0, 3).map(recentRow).join('');
@@ -128,6 +129,33 @@
     $('#hMgr').addEventListener('click', () => { if (window.TowBox && TowBox.openMg) TowBox.openMg(); });
   }
 
+  /* 홈 세 메뉴 — 서류함·세무 자료 아래 한 줄 세 칸(정산 · 현장 사진 · 요금표·할증). 옛 「보험사 연락처」 줄은 없애고 보험담당자 화면 안으로 옮겼다.
+     화면 코드(menus.js)는 처음 누를 때 불러온다. index.html 은 건드리지 않고 여기서 붙인다. */
+  let mnBusy = false;
+  function menu(fn) {
+    if (window.TowMenus) { TowMenus[fn](); return; }
+    if (mnBusy) return; mnBusy = true;
+    const sc = document.createElement('script'); sc.src = 'menus.js';
+    sc.onload = () => { mnBusy = false; if (window.TowMenus) TowMenus[fn](); };
+    sc.onerror = () => { mnBusy = false; sc.remove(); A.toast('화면을 불러오지 못했습니다. 인터넷을 확인해 주세요'); };
+    document.head.appendChild(sc);
+  }
+  function mountMenus() {
+    if ($('#hMn')) return;
+    const ct = $('#hCt'), box = $('#hBox'), card = (ct || box) && (ct || box).closest('.hcard');
+    if (!card) return;
+    if (ct) ct.remove();
+    const ic = d => '<span class="hmc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg></span>';
+    const d = document.createElement('div'); d.className = 'hmn'; d.id = 'hMn';
+    d.innerHTML = '<button type="button" id="hMnS">' + ic('<rect x="3.5" y="6" width="17" height="12.5" rx="2.2"/><circle cx="12" cy="12.2" r="2.7"/><path d="M6.5 9.5h.01M17.5 15h.01"/>') + '<b>정산</b><small id="hMnSsub">정산 보기</small></button>' +
+      '<button type="button" id="hMnP">' + ic('<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2.2H19A1.5 1.5 0 0 1 20.5 9.2V17A1.5 1.5 0 0 1 19 18.5H5A1.5 1.5 0 0 1 3.5 17Z"/><circle cx="12" cy="13" r="2.4"/>') + '<b>현장 사진</b><small>차량별 폴더</small></button>' +
+      '<button type="button" id="hMnF">' + ic('<path d="M4 5.5h16M4 10.5h16M4 15.5h10M4 20h6"/>') + '<b>요금표·할증</b><small>금액 근거</small></button>';
+    card.parentNode.insertBefore(d, card.nextSibling);
+    $('#hMnS').addEventListener('click', () => menu('settle'));
+    $('#hMnP').addEventListener('click', () => menu('photos'));
+    $('#hMnF').addEventListener('click', () => menu('fees'));
+  }
+
   function bind() {
     $('#hCalc').addEventListener('click', () => go('calc'));
     $('#homeBtn').addEventListener('click', () => go('home'));
@@ -146,7 +174,6 @@
       rb.click(); rb.click();
     });
     $('#hTax').addEventListener('click', () => { if (window.TowTax) TowTax.open(); });
-    $('#hCt').addEventListener('click', () => { if (window.TowContacts) TowContacts.open(); });
     $('#hRecentList').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b && window.TowBox) TowBox.openView(b.dataset.id); });
     let t = 0;
     const nb = $('#hNew');
@@ -159,7 +186,7 @@
     window.addEventListener('popstate', () => {
       const s = history.state || {};
       if (s.tcRoot) { onRoot(); return; }
-      if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx || s.bd) return;   // 서류 화면은 각자 닫는다
+      if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx || s.bd || s.mn) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
       if (v !== cur) show(v);
     });
@@ -223,7 +250,7 @@
   GT.forEach(t => window.addEventListener(t, firstTouch, true));
   try { if (history.state && !history.state.tcRoot && !history.state.tcTop) history.replaceState(null, ''); } catch (e) {}
   browserNote();
-  mountBoard(); mountMgr();
+  mountBoard(); mountMgr(); mountMenus();
   bind();
   show('home');
   window.TowNav = { go, view: () => cur, refresh: renderHome };

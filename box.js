@@ -48,6 +48,7 @@
   const phDel = id => run('readwrite', s => s.delete(id), PH);
   const phDelDoc = docId => run('readwrite', s => { const c = s.index('doc').openKeyCursor(IDBKeyRange.only(docId)); c.onsuccess = () => { const k = c.result; if (k) { s.delete(k.primaryKey); k.continue(); } }; }, PH);
   const phMove = async (from, to) => { if (from === to) return 0; const a = await phAll(from); if (!a.length) return 0; await run('readwrite', s => { a.forEach(r => { r.doc = to; s.put(r); }); }, PH); return a.length; };
+  const noDoc = () => !document.querySelector('.docpanel:not([hidden])');   // 열려 있는 전체 화면이 없을 때만 배경 스크롤 잠금을 푼다(홈의 정산·현장 사진 화면도 같은 방식)
   const phCount = docId => run('readonly', s => s.index('doc').count(docId), PH).then(n => n || 0).catch(() => 0);
   async function shrink(file, side, q) {
     let bmp;
@@ -68,6 +69,28 @@
       } catch (e) { fail++; }
     }
     return { ok, fail, over: Math.max(0, Array.from(files || []).length - arr.length) };
+  }
+  /* 홈의 정산·현장 사진 화면이 쓰는 보조 함수 — 사진은 키만 읽어 개수를 세고, 미리보기는 한 번에 몇 장씩만 읽는다 */
+  const phCounts = () => run('readonly', s => s.getAllKeys(), PH).then(ks => { const m = new Map(); (ks || []).forEach(k => { const id = String(k), i = id.lastIndexOf('#'); if (i > 0) { const d = id.slice(0, i); m.set(d, (m.get(d) || 0) + 1); } }); return m; }).catch(() => new Map());
+  const phPage = (docId, off, lim) => db().then(d => new Promise((res, rej) => {
+    const t = d.transaction(PH, 'readonly'), out = []; let skipped = !(off > 0);
+    const c = t.objectStore(PH).index('doc').openCursor(IDBKeyRange.only(docId));
+    c.onsuccess = () => {
+      const k = c.result; if (!k) return;
+      if (!skipped) { skipped = true; k.advance(off); return; }
+      out.push({ id: k.value.id, ts: k.value.ts, th: k.value.th || k.value.blob });
+      if (out.length < lim) k.continue();
+    };
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  }));
+  async function setPaid(id, paid) {
+    const m = await run('readonly', s => s.get(id)); if (!m || m.type !== 'bill') return false;
+    m.paid = !!paid; m.paidAt = paid ? Date.now() : 0;
+    await put(m);
+    const i = recs.findIndex(x => x.id === id); if (i >= 0) recs[i] = m;
+    if (panel) paintList();
+    document.dispatchEvent(new CustomEvent('tc:box'));
+    return true;
   }
   async function list() {
     if (!has()) return [];
@@ -311,15 +334,16 @@
     try { history.pushState({ bx: 1 }, ''); } catch (e) {}
     $('#bxClose', panel).focus();
   }
-  function hide() { panel.hidden = true; if (!view || view.hidden) document.documentElement.classList.remove('doc-open'); }
+  function hide() { panel.hidden = true; if (noDoc()) document.documentElement.classList.remove('doc-open'); }
   function close() { if (history.state && history.state.bx) history.back(); else hide(); }
 
   /* ── 서류 한 장 보기 ── */
   const nameOf = m => (m.type === 'consent' ? '구난동의서' : '견인계산서') + '_' + ymd(m.ts) + (m.carNo ? '_' + String(m.carNo).replace(/[^0-9A-Za-zㄱ-힝]/g, '') : '');
   async function openView(id) {
     if (!panel) build();
-    if (!recs.length) recs = await list();
-    const m = recs.find(x => x.id === id); if (!m) return;
+    let m = recs.find(x => x.id === id);
+    if (!m) { recs = await list(); m = recs.find(x => x.id === id); }
+    if (!m) return;
     cur = m;
     if (curUrl) URL.revokeObjectURL(curUrl);
     curUrl = URL.createObjectURL(m.blob);
@@ -348,7 +372,7 @@
   }
   function hideView() {
     view.hidden = true;
-    if (panel.hidden && (!mg || mg.hidden)) document.documentElement.classList.remove('doc-open');
+    if (noDoc()) document.documentElement.classList.remove('doc-open');
     if (curUrl) { URL.revokeObjectURL(curUrl); curUrl = ''; }
   }
   function closeView() { if (history.state && history.state.bx === 2) history.back(); else hideView(); }
@@ -414,7 +438,7 @@
     mg.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="mgClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="mgT">보험담당자</h2></header>
       <div class="dbody">
-        <div class="dform" id="mgListV"><p class="dnote" id="mgHint"></p><button type="button" class="btn ghost bxbtn" id="mgAdd">담당자 추가</button><div class="bxlist" id="mgList"></div>
+        <div class="dform" id="mgListV"><p class="dnote" id="mgHint"></p><button type="button" class="btn ghost bxbtn" id="mgIns">보험사 긴급출동 번호 <small>보험사 대표 번호를 눌러서 바로 전화</small></button><button type="button" class="btn ghost bxbtn" id="mgAdd">담당자 추가</button><div class="bxlist" id="mgList"></div>
           </div>
         <div class="dform" id="mgEditV" hidden><p class="dwarn" id="mgErr" role="alert" hidden></p>
           ${MGF.map(f => `<label class="fld" for="mgF_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="mgF_${f[0]}" data-k="${f[0]}" type="${f[2]}" placeholder="${f[3]}" autocomplete="off"></span></label>`).join('')}
@@ -425,6 +449,7 @@
     document.body.appendChild(mg);
     $('#mgClose', mg).addEventListener('click', closeMg);
     $('#mgAdd', mg).addEventListener('click', () => showMgEdit(null));
+    $('#mgIns', mg).addEventListener('click', () => { if (window.TowContacts) TowContacts.open(); });
     $('#mgList', mg).addEventListener('click', e => {
       if (e.target.closest('[data-off]')) { A.toast('문자를 보낼 휴대폰 번호가 없어요'); return; }
       if (e.target.closest('.mgb')) return;   // 문자·전화 링크는 폰 앱으로 넘기고 수정 화면은 열지 않는다
@@ -485,8 +510,8 @@
     try { history.pushState({ bx: 3 }, ''); } catch (e) {}
     $('.dbody', mg).scrollTop = 0;
   }
-  function hideMg() { mg.hidden = true; mgEdit = null; if ((!panel || panel.hidden) && (!view || view.hidden)) document.documentElement.classList.remove('doc-open'); }
+  function hideMg() { mg.hidden = true; mgEdit = null; if (noDoc()) document.documentElement.classList.remove('doc-open'); }
   function closeMg() { if (history.state && history.state.bx >= 3) history.back(); else hideMg(); }
 
-  window.TowBox = { openMg, editEnd, editing: () => editId, open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll }, count: async () => (await list()).length, KIND, itemHtml, stamp };
+  window.TowBox = { setPaid, openMg, editEnd, editing: () => editId, open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll, counts: phCounts, page: phPage }, count: async () => (await list()).length, KIND, itemHtml, stamp };
 })();
