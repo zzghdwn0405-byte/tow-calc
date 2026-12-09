@@ -149,6 +149,7 @@
     });
     window.addEventListener('popstate', () => {
       const s = history.state || {};
+      if (s.tcRoot) { onRoot(); return; }
       if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx || s.bd) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
       if (v !== cur) show(v);
@@ -167,7 +168,45 @@
     const h = $('#home .hhead'); if (h) h.after(d);
   }
 
-  try { history.replaceState(null, ''); } catch (e) {}
+  /* ── 홈에서 뒤로 가기 한 번에 꺼지지 않게 — 맨 아래에 받침 기록(tcRoot)을 깔아 두고 그 위에 실제 화면(tcTop)을 올린다.
+        받침까지 내려오면(홈에서 뒤로 가기) 종료 확인창을 띄우고, 종료를 눌러야 앱에서 나간다. ── */
+  let xd = null, leaving = false;
+  const topPush = () => { try { history.pushState({ tcTop: 1 }, ''); } catch (e) {} };
+  function closeExit() { if (xd) { xd.hidden = true; document.documentElement.classList.remove('hx-open'); } }
+  function openExit() {
+    if (!xd) {
+      xd = document.createElement('div');
+      xd.className = 'hxd'; xd.hidden = true;
+      xd.setAttribute('role', 'alertdialog'); xd.setAttribute('aria-modal', 'true'); xd.setAttribute('aria-labelledby', 'hxT');
+      xd.innerHTML = '<div class="hxd-card"><p id="hxT">종료하시겠습니까?</p><div class="hxd-row"><button type="button" data-x="no">취소</button><button type="button" data-x="yes" class="go">종료</button></div></div>';
+      document.body.appendChild(xd);
+      xd.addEventListener('click', e => {
+        const b = e.target.closest('[data-x]');
+        if (b && b.dataset.x === 'yes') leaveApp(); else if (b || e.target === xd) closeExit();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && xd && !xd.hidden) closeExit(); });
+    }
+    xd.hidden = false; document.documentElement.classList.add('hx-open');
+    const f = xd.querySelector('[data-x="no"]'); if (f) f.focus();
+  }
+  function leaveApp() {
+    closeExit(); leaving = true;
+    try { history.go(-1); } catch (e) {}   // 화면 기록(tcTop) 아래 받침(tcRoot)으로 내려간 뒤, 한 번 더 뒤로 가서 앱을 나간다
+    setTimeout(() => { if (document.visibilityState === 'visible') { leaving = false; try { window.close(); } catch (e) {} if (history.state && history.state.tcRoot) topPush(); } }, 900);
+  }
+  function onRoot() {
+    if (leaving) { try { history.back(); } catch (e) {} return; }
+    topPush();                                                    // 받침에 내려왔으니 화면 기록을 다시 올려 둔다(앱은 그대로 떠 있음)
+    if (xd && !xd.hidden) { closeExit(); return; }                // 확인창이 떠 있을 때 뒤로 가기 = 취소
+    if (gear && !gear.hidden) { closeGear(); return; }            // 설정 시트가 열려 있으면 시트만 닫는다
+    if (document.querySelector('.docpanel:not([hidden])') || document.documentElement.classList.contains('wn-open')) return;
+    if (cur !== 'home') { show('home'); return; }
+    openExit();
+  }
+  try {
+    if (history.state) history.replaceState({ tcTop: 1 }, '');    // 새로고침으로 다시 열린 경우: 이미 쌓인 기록 위에 그대로 선다
+    else { history.replaceState({ tcRoot: 1 }, ''); topPush(); }
+  } catch (e) {}
   browserNote();
   mountBoard();
   bind();

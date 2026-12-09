@@ -636,6 +636,16 @@ html[data-view="home"] .hnew.armed{background:var(--h-red-bg);color:var(--h-red-
 .hgs-card button small{font-size:14px;font-weight:500;color:var(--h-sub2)}
 .hgs-card .hgs-close{align-items:center;margin-top:8px;border:0;border-radius:12px;background:var(--h-bg);color:var(--h-sub);font-weight:700}
 html.hg-open{overflow:hidden}
+/* 종료 확인창 */
+.hxd{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45)}
+.hxd[hidden]{display:none}
+.hxd-card{width:100%;max-width:340px;padding:24px 18px 16px;border-radius:20px;background:var(--h-card,#fff);color:var(--h-ink,#191F28);text-align:center}
+.hxd-card p{margin:0 0 20px;font-size:19px;font-weight:800;letter-spacing:-.03em}
+.hxd-row{display:flex;gap:8px}
+.hxd-row button{flex:1;min-height:50px;border:0;border-radius:14px;background:var(--h-bg,#F2F4F6);color:var(--h-ink,#191F28);font:inherit;font-size:16px;font-weight:700}
+.hxd-row button.go{background:var(--h-blue,#3182F6);color:#fff}
+.hxd-row button:focus-visible{outline:3px solid var(--h-blue,#3182F6);outline-offset:2px}
+html.hx-open{overflow:hidden}
 
 /* ═══ v9 계산 화면 개편 (v2 디자인) ═══ */
 html[data-view="calc"] .top{padding-left:12px;padding-right:12px;background:transparent}

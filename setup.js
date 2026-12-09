@@ -30,6 +30,8 @@
     '계산 결과와 서류의 정확성·법적 효력은 제작자가 보증하지 않으며, 최종 청구와 서류 보관의 책임은 사용자에게 있어요.'
   ];
   let su = null, ab = null, first = false;
+  /* 뒤로 가기로 설정·앱 정보 화면 닫기 — 처음 한 번만 걸어 둔다(앱 정보만 열어도 닫히도록 화면을 만들 때가 아니라 여기서) */
+  window.addEventListener('popstate', () => { const k = history.state && history.state.su; if (su && !su.hidden && !k) hideSu(); if (ab && !ab.hidden && !k) hideAb(); });
 
   const getSetup = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } };
   const setSetup = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
@@ -62,7 +64,6 @@
     $('#suLater', su).addEventListener('click', () => closeSu(true));
     $('#suSave', su).addEventListener('click', save);
     $('#suType', su).addEventListener('click', e => { const b = e.target.closest('button'); if (b) typeSet(b.dataset.v); });
-    window.addEventListener('popstate', () => { if (su && !su.hidden && !(history.state && history.state.su)) hideSu(); if (ab && !ab.hidden && !(history.state && history.state.su)) hideAb(); });
     su.addEventListener('keydown', e => { if (e.key === 'Escape') closeSu(true); });
   }
 
