@@ -191,11 +191,12 @@
   }
   function leaveApp() {
     closeExit(); leaving = true;
-    try { history.go(-1); } catch (e) {}   // 화면 기록(tcTop) 아래 받침(tcRoot)으로 내려간 뒤, 한 번 더 뒤로 가서 앱을 나간다
-    setTimeout(() => { if (document.visibilityState === 'visible') { leaving = false; try { window.close(); } catch (e) {} if (history.state && history.state.tcRoot) topPush(); } }, 900);
+    try { window.close(); } catch (e) {}                          // 누르자마자 닫기부터 시도(설치된 앱에서는 이게 가장 빠르다)
+    try { history.go(-2); } catch (e) {}                          // 안 닫히면 기록(tcTop·tcRoot) 두 칸을 한 번에 건너뛰어 앱 밖으로 나간다
+    setTimeout(() => { if (document.visibilityState === 'visible') { leaving = false; if (history.state && history.state.tcRoot) topPush(); } }, 1200);
   }
   function onRoot() {
-    if (leaving) { try { history.back(); } catch (e) {} return; }
+    if (leaving) return;
     topPush();                                                    // 받침에 내려왔으니 화면 기록을 다시 올려 둔다(앱은 그대로 떠 있음)
     if (xd && !xd.hidden) { closeExit(); return; }                // 확인창이 떠 있을 때 뒤로 가기 = 취소
     if (gear && !gear.hidden) { closeGear(); return; }            // 설정 시트가 열려 있으면 시트만 닫는다
@@ -203,10 +204,23 @@
     if (cur !== 'home') { show('home'); return; }
     openExit();
   }
-  try {
-    if (history.state) history.replaceState({ tcTop: 1 }, '');    // 새로고침으로 다시 열린 경우: 이미 쌓인 기록 위에 그대로 선다
-    else { history.replaceState({ tcRoot: 1 }, ''); topPush(); }
-  } catch (e) {}
+  /* 받침 기록은 손가락으로 화면을 한 번 누른 뒤에 깐다 — 크롬은 화면을 만지기 전에 쌓은 기록을 뒤로 가기에서 건너뛰어 버린다 */
+  function guard() {
+    try {
+      const s = history.state;
+      if (s && s.tcTop) return;
+      if (s && s.tcRoot) { topPush(); return; }
+      history.replaceState({ tcRoot: 1 }, ''); topPush();
+    } catch (e) {}
+  }
+  const GT = ['pointerdown', 'touchstart', 'keydown'];
+  function firstTouch(e) {
+    if (e.isTrusted === false) return;
+    GT.forEach(x => window.removeEventListener(x, firstTouch, true));
+    guard();
+  }
+  GT.forEach(t => window.addEventListener(t, firstTouch, true));
+  try { if (history.state && !history.state.tcRoot && !history.state.tcTop) history.replaceState(null, ''); } catch (e) {}
   browserNote();
   mountBoard();
   bind();
