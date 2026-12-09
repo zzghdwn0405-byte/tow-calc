@@ -136,6 +136,55 @@
       refresh(); return true;
     } catch (e) { return false; }
   }
+  /* ── 저장한 계산서 수정 ── 불러온 서류를 계산 화면에 되살려 고친 뒤 다시 저장하면 같은 서류가 바뀐다 */
+  let editId = '', editTs = 0;
+  const editEnd = () => { editId = ''; editTs = 0; };
+  /* 입력 내용을 같이 저장하기 전에 만든 옛 서류 — 줄 이름·금액으로 톤급·거리·작업·할증을 거꾸로 맞춰 본다. 맞추지 못한 금액은 직접 수정한 값으로 둔다 */
+  function rebuild(m) {
+    const F = window.TowFee, lines = m.lines || [], by = {}; lines.forEach(l => { by[l.label] = l.amount; });
+    const has = k => by[k] != null, nm = Object.keys(by);
+    const base = { mode: has('회차비') ? 'return' : 'tow', km: '', lower: has('하체작업비'), safety: has('안전조치비'), flare: has('불꽃신호기 추가'), dolly: has('견인장비사용료'),
+      crane: has('구난장비사용료'), craneHours: 4, chem: has('화학물질 구난 가산(최대)'), winch: has('윈치사용료'), storage: has('보관료'), storageDays: 1,
+      surcharge: {}, wxNote: '', ferry: has('도선료') ? by['도선료'] : '', toll: has('통행료') ? by['통행료'] : '', other: has('기타 실비') ? by['기타 실비'] : '', ov: {},
+      multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' } };
+    F.SURCHARGES.forEach(s => { if (has('할증 · ' + s.label)) base.surcharge[s.id] = true; });
+    const xs = nm.filter(k => /\(추가 렉카 \d\)$/.test(k));
+    if (xs.length) { base.multi.on = true; base.multi.n = Math.min(3, xs.length); xs.forEach(k => { const n = +k.slice(-2, -1); base.multi.rigs[n - 1] = k.indexOf('윈치') === 0 ? 'winch' : 'crane'; }); base.multi.reason = 'other'; base.multi.reasonText = '이전 서류(사유 확인)'; }
+    const cands = [];   // [passenger, tier, km]
+    const kms = []; for (let k = 10; k <= 100; k += 5) kms.push(k); for (let k = 110; k <= 600; k += 10) kms.push(k);
+    if (base.mode === 'return') { for (let t = 1; t <= 5; t++) { cands.push([t === 1, t, '']); if (t === 1) cands.push([false, 1, '']); } }
+    else if (has('견인운임')) kms.forEach(km => { for (let t = 1; t <= 5; t++) if (F.fareOf(t, km) === by['견인운임']) { if (t === 1) cands.push([true, 1, km]); cands.push([false, t, km]); } });
+    let best = null;
+    (cands.length ? cands : [[true, 1, '']]).forEach(c => {
+      if (best && best.exact) return;
+      const S = JSON.parse(JSON.stringify(base)); S.passenger = c[0]; S.tier = c[1]; S.km = c[2] === '' ? '' : String(c[2]);
+      const i = S.tier - 1;
+      if (S.crane && has('구난장비 초과사용료')) S.craneHours = 4 + Math.round(by['구난장비 초과사용료'] / F.EXTRA.craneOver[i]);
+      if (S.storage) S.storageDays = Math.max(1, Math.ceil(by['보관료'] / F.EXTRA.storage[i]));
+      const r = F.calc(Object.assign({}, S, { km: parseFloat(S.km) || 0 }));
+      r.lines.forEach(l => { if (by[l.label] != null && by[l.label] !== l.amount) S.ov[l.key] = by[l.label]; });
+      const sum = r.lines.reduce((s, l) => s + (S.ov[l.key] != null ? S.ov[l.key] : l.amount), 0);
+      const exact = sum === m.total && r.lines.length === lines.length;
+      if (!best || (exact && !best.exact) || (!best.exact && Object.keys(S.ov).length < Object.keys(best.S.ov).length)) best = { S, exact };
+    });
+    const d = new Date(m.ts), p = n => String(n).padStart(2, '0');
+    best.P = { carNo: m.carNo || '', carName: m.carName || '', phone: m.phone || '', insurer: m.insurer || '', date: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) };
+    return best;
+  }
+  function startEdit() {
+    const m = cur; if (!m || m.type !== 'bill') return;
+    const snap = m.snap && m.snap.S ? { S: m.snap.S, P: m.snap.P || {}, exact: true } : rebuild(m);
+    D.clearCase();   // 지금 작성 중이던 이번 건 내용은 비우고(회사·견인차 정보는 그대로) 이 서류 내용으로 채운다
+    Object.keys(snap.P).forEach(k => { if (k in D.P && D.P[k] !== undefined) D.P[k] = snap.P[k]; });
+    D.save(); A.load(snap.S);
+    editId = m.id; editTs = m.ts;
+    const n = (history.state && history.state.bx) || 0;
+    if (n) history.go(-n); else { hideView(); hide(); }
+    setTimeout(() => {
+      if (window.TowNav) TowNav.go('calc');
+      A.toast(snap.exact ? '서류를 불러왔습니다. 고친 뒤 「계산서 만들기」에서 저장하세요' : '이전에 저장한 서류라 거리 등은 비슷하게 채웠어요. 확인하고 고쳐 주세요');
+    }, n ? 250 : 0);
+  }
   function saveConsent(cv) {
     const C = window.TowConsent && TowConsent.state;
     if (!C || !C.sig || !C.snap) return false;
@@ -147,8 +196,10 @@
     const r = A.result(), P = D.P;
     if (!(r.total > 0) && !P.carNo) return false;
     const now = Date.now();
-    return store({ id: 'bill-' + ymd(now) + '-' + (String(P.carNo || '').replace(/\s/g, '') || 'x'), type: 'bill', ts: now, carNo: P.carNo, carName: P.carName,
-      name: '', phone: P.phone, insurer: P.insurer, paid: false, total: r.total, lines: r.lines.map(l => ({ label: l.label, amount: l.amount })) }, cv);
+    const snap = { S: JSON.parse(JSON.stringify(A.state)), P: JSON.parse(JSON.stringify(P)) };   // 나중에 「수정」으로 거리·할증·장비·입력칸까지 되살리려고 입력 내용을 같이 저장
+    delete snap.S.wxNoteTouched;
+    return store({ id: editId || 'bill-' + ymd(now) + '-' + (String(P.carNo || '').replace(/\s/g, '') || 'x'), type: 'bill', ts: editId ? editTs : now, carNo: P.carNo, carName: P.carName,
+      name: '', phone: P.phone, insurer: P.insurer, paid: false, total: r.total, lines: r.lines.map(l => ({ label: l.label, amount: l.amount })), snap }, cv);
   }
 
   /* ── 목록 화면 ── */
@@ -197,7 +248,7 @@
     view.id = 'bxView'; view.className = 'docpanel csign'; view.hidden = true;
     view.setAttribute('role', 'dialog'); view.setAttribute('aria-modal', 'true'); view.setAttribute('aria-label', '서류 보기');
     view.innerHTML = `
-      <header class="dtop"><button type="button" class="tbtn sq" id="bxvClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="bxvT">서류</h2></header>
+      <header class="dtop"><button type="button" class="tbtn sq" id="bxvClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="bxvT">서류</h2><button type="button" class="bxedit" id="bxEdit" hidden>수정</button></header>
       <div class="dbody"><div class="dpv"><div class="pvbox"><img id="bxImg" alt="저장된 서류" style="display:block;width:100%;height:auto;background:#fff"></div></div>
         <div class="dform"><p class="dnote" id="bxInfo"></p>
           <div id="bxPho" hidden></div>
@@ -225,6 +276,7 @@
     $('#bxvClose', view).addEventListener('click', closeView);
     $('#bxSend', view).addEventListener('click', () => send('png'));
     $('#bxPdf', view).addEventListener('click', () => send('pdf'));
+    $('#bxEdit', view).addEventListener('click', startEdit);
     $('#bxPrint', view).addEventListener('click', doPrint);
     $('#bxMgr', panel).addEventListener('click', () => openMg('manage'));
     $('#bxMgSend', view).addEventListener('click', () => { if (cur) openMg('pick'); });
@@ -277,7 +329,7 @@
     $('#bxvT', view).textContent = KIND[m.type];
     $('#bxInfo', view).textContent = [stamp(m.ts), m.carNo, m.carName, m.name ? m.name + (m.role ? '(' + m.role + ')' : '') : '', '총 ' + num(m.total) + '원'].filter(Boolean).join(' · ');
     payBtn();
-    $('#bxPho', view).hidden = m.type !== 'bill'; if (m.type === 'bill') phui.render();
+    $('#bxPho', view).hidden = m.type !== 'bill'; if (m.type === 'bill') phui.render(); $('#bxEdit', view).hidden = m.type !== 'bill';
     view.hidden = false;
     document.documentElement.classList.add('doc-open');
     try { history.pushState({ bx: 2 }, ''); } catch (e) {}
@@ -475,5 +527,5 @@
   function hideMg() { mg.hidden = true; mgEdit = null; if (panel && panel.hidden && (!view || view.hidden)) document.documentElement.classList.remove('doc-open'); }
   function closeMg() { if (history.state && history.state.bx >= 3) history.back(); else hideMg(); }
 
-  window.TowBox = { open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll }, count: async () => (await list()).length, KIND, itemHtml, stamp };
+  window.TowBox = { editEnd, editing: () => editId, open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll }, count: async () => (await list()).length, KIND, itemHtml, stamp };
 })();

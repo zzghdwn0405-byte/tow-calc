@@ -318,8 +318,16 @@
     $('#shareBtn').addEventListener('click', shareText);
     window.addEventListener('scroll', () => { $('#plate').classList.toggle('small', window.scrollY > 90); }, { passive: true });
   }
+  /* 저장한 서류를 계산 화면으로 불러온다 — 금액은 카운트업 없이 바로 */
+  function loadState(s) {
+    Object.keys(S).forEach(k => delete S[k]); Object.assign(S, fresh(), JSON.parse(JSON.stringify(s || {}))); editAmt = false;
+    $('#km').value = S.km || '';
+    $$('[data-real]').forEach(i => { i.value = S[i.dataset.real] || ''; });
+    totCur = null; update();
+  }
   function resetAll() {
     Object.assign(S, fresh()); delete S.wxNoteTouched; editAmt = false;
+    if (window.TowBox && TowBox.editEnd) TowBox.editEnd();
     $('#km').value = '';
     $$('[data-real]').forEach(i => { i.value = ''; });
     update();
@@ -399,7 +407,7 @@
     })(t0);
   }
 
-  window.TowApp = { result: calcAll, state: S, km: kmNum, toast, reset: resetAll, smsHref, summaryText };
+  window.TowApp = { load: loadState, result: calcAll, state: S, km: kmNum, toast, reset: resetAll, smsHref, summaryText };
 
   /* ── 시작 ── */
   buildTiers(); buildLists(); bind(); update();

@@ -594,7 +594,7 @@
       const M = model(), sur = M.r.lines.filter(l => l.kind === 'surcharge').map(l => l.label).filter(Boolean);
       const top = [String(P.carNo || '').trim() || '차량번호 미입력', M.r.mode === 'tow' && M.km ? M.km + 'km' : '회차'].join(' · ');
       el.innerHTML = '<span><b></b><small></small></span><strong></strong>';
-      $('b', el).textContent = top; $('small', el).textContent = [M.tierName, ...sur].filter(Boolean).join(' · ');
+      $('b', el).textContent = top; $('small', el).textContent = [window.TowBox && TowBox.editing && TowBox.editing() ? '수정 중' : '', M.tierName, ...sur].filter(Boolean).join(' · ');
       $('strong', el).textContent = num(M.r.total) + '원';
       if (lastTot !== null && lastTot !== M.r.total) replayPv('flash');   // 합계가 바뀌면 미리보기 틀에 옅은 하이라이트
       lastTot = M.r.total;
@@ -712,6 +712,7 @@
   function clearCase() {
     ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
     P.date = today(); insOwn = false; save();
+    if (window.TowBox && TowBox.editEnd) TowBox.editEnd();
     if (window.TowBox && TowBox.photos) TowBox.photos.delDoc('draft').then(() => { if (phui) phui.render(); }).catch(() => {});
     if (panel) { sync(); repaint(); }
     (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });
