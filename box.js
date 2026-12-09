@@ -407,9 +407,7 @@
           <div id="mgWhat" hidden><p class="dnote">보낼 것을 확인하세요. 체크한 것이 공유창으로 한 번에 넘어가요.</p>
             <div class="bxlist"><button type="button" class="bxit mgbill" id="mgBill" aria-pressed="true"><span class="bxmain"><b>견인비 계산서 (스캔본)</b><small id="mgBillS"></small></span><span class="mgck" aria-hidden="true">✓</span></button></div>
             <div id="mgPho"></div></div></div>
-        <div class="dform" id="mgEditV" hidden><button type="button" class="btn ghost bxbtn" id="mgPick" hidden>연락처에서 가져오기 <small>여러 명을 골라 한꺼번에 저장할 수 있어요. 아래 보험사명이 모두에게 붙어요</small></button><div id="mgImp"><button type="button" class="btn ghost bxbtn" id="mgVcf">연락처 파일(.vcf)로 가져오기 <small>폰 연락처에서 여러 명을 골라 파일로 저장·공유한 뒤 여기서 고르세요. 아래 보험사명이 모두에게 붙어요</small></button><input type="file" id="mgVcfIn" accept=".vcf,text/vcard,text/x-vcard,text/directory,text/plain" multiple hidden>
-            <button type="button" class="btn ghost bxbtn" id="mgPaste">여러 명 붙여넣기 <small>한 줄에 한 명씩 「이름 번호」를 적거나 붙여넣어요</small></button>
-            <div id="mgPasteW" hidden><textarea id="mgPasteBox" rows="6" placeholder="홍길동 010-1234-5678&#10;김담당 010-9876-5432" aria-label="이름과 번호 목록"></textarea><button type="button" class="btn bxbtn" id="mgPasteGo">이 목록으로 저장</button></div></div><p class="dwarn" id="mgErr" role="alert" hidden></p>
+        <div class="dform" id="mgEditV" hidden><p class="dwarn" id="mgErr" role="alert" hidden></p>
           ${MGF.map(f => `<label class="fld" for="mgF_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="mgF_${f[0]}" data-k="${f[0]}" type="${f[2]}" placeholder="${f[3]}" autocomplete="off"></span></label>`).join('')}
           <label class="fld" for="mgF_memo"><span class="fl">메모</span><span class="fi"><textarea id="mgF_memo" data-k="memo" rows="3" placeholder="예) 평일 오전 연락"></textarea></span></label>
           <button type="button" class="dclear" id="mgDel">이 담당자 지우기</button></div>
@@ -420,21 +418,6 @@
     $('#mgAdd', mg).addEventListener('click', () => showMgEdit(null));
     $('#mgBill', mg).addEventListener('click', e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); });
     mgPh = photoUI($('#mgPho', mg), () => cur && cur.id);
-    $('#mgPick', mg).addEventListener('click', pickContact);
-    $('#mgVcf', mg).addEventListener('click', () => $('#mgVcfIn', mg).click());
-    $('#mgVcfIn', mg).addEventListener('change', async e => {
-      const fs = Array.from(e.target.files || []); e.target.value = ''; if (!fs.length) return;
-      $('#mgErr', mg).hidden = true;
-      try { const all = []; for (const f of fs) all.push(...parseVcf(await f.text())); if (!all.length) { mgWarn('파일에서 연락처를 찾지 못했어요. 연락처 앱에서 「내보내기」한 .vcf 파일인지 확인해 주세요.'); return; } importMany(all); }
-      catch (er) { mgWarn('파일을 읽지 못했어요. 다시 골라 주세요.'); }
-    });
-    $('#mgPaste', mg).addEventListener('click', () => { const w = $('#mgPasteW', mg); w.hidden = !w.hidden; if (!w.hidden) $('#mgPasteBox', mg).focus(); });
-    $('#mgPasteGo', mg).addEventListener('click', () => {
-      $('#mgErr', mg).hidden = true;
-      const arr = parseLines($('#mgPasteBox', mg).value);
-      if (!arr.length) { mgWarn('이름과 번호를 한 줄에 한 명씩 적어 주세요.'); return; }
-      importMany(arr);
-    });
     $('#mgList', mg).addEventListener('click', e => {
       const b = e.target.closest('.bxit'); if (!b) return;
       if (mgMode === 'pick') { mgSel = b.dataset.id; paintMg(); }
@@ -470,8 +453,6 @@
     $('#mgT', mg).textContent = m ? '담당자 수정' : '담당자 추가';
     $$('[data-k]', mg).forEach(i => { i.value = mgEdit[i.dataset.k] || (i.dataset.k === 'insurer' && !m && cur && cur.insurer ? cur.insurer : ''); });
     $('#mgErr', mg).hidden = true; $('#mgDel', mg).hidden = !m;
-    $('#mgPick', mg).hidden = !('contacts' in navigator && window.ContactsManager);
-    $('#mgImp', mg).hidden = !!m; $('#mgPasteW', mg).hidden = true; $('#mgPasteBox', mg).value = '';   // 새로 추가할 때만 파일·붙여넣기 가져오기를 보인다   // 안드로이드 크롬 등에서만 지원
     foot('<button type="button" class="btn" id="mgSave">저장</button>');
     try { history.pushState({ bx: 4 }, ''); } catch (e) {}
     $('.dbody', mg).scrollTop = 0; setTimeout(() => $('#mgF_name', mg).focus(), 50);
@@ -487,109 +468,6 @@
     if (mgMode === 'pick') mgSel = id;
     A.toast('담당자를 저장했습니다');
     showMgList(); history.back();   // 목록부터 바로 다시 그리고, 화면 기록은 한 칸 뒤로
-  }
-  const isMobNo = t => /^(\+?82)?0?1[016789]\d{7,8}$/.test(telOf(t).replace(/^\+82/, '0'));
-  const fmtNo = t => { const d = telOf(t).replace(/^\+82/, '0'); return /^01\d{8,9}$/.test(d) ? d.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : String(t).trim(); };
-  /* 폰 주소록에서 고른다. 한 명이면 이름·번호 칸을 채우고(보험사명·메모는 그대로),
-     여러 명이면 아래 「보험사명」 칸의 값을 모두에게 붙여 한꺼번에 저장한다. 같은 이름·번호는 건너뛴다. */
-  /* 폰 주소록 창 — 일부 폰의 크롬은 창이 뜨자마자 빈 목록을 돌려주기도 하고(피클 진단), 창이 응답하지 않기도 한다.
-     창이 떠 있는 동안은 시간을 세지 않고, 돌아온 뒤 10초 안에 결과가 없으면 시간초과로 본다 */
-  function selectContacts() {
-    return new Promise((resolve, reject) => {
-      let done = false, t = 0;
-      const vis = () => { if (document.visibilityState === 'visible') arm(); else clearTimeout(t); };
-      const fin = (fn, v) => { if (done) return; done = true; clearTimeout(t); document.removeEventListener('visibilitychange', vis); fn(v); };
-      const arm = () => { clearTimeout(t); t = setTimeout(() => fin(reject, Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 10000); };
-      document.addEventListener('visibilitychange', vis);
-      navigator.contacts.select(['name', 'tel'], { multiple: true }).then(r => fin(resolve, r), e => fin(reject, e));
-      if (document.visibilityState === 'visible') arm();
-    });
-  }
-  const HOW = ' 아래 「연락처 파일로 가져오기」나 「여러 명 붙여넣기」를 써 주세요.';
-  const mgWarn = t => { const er = $('#mgErr', mg); er.textContent = t; er.hidden = false; };
-  const parseTel = c => {
-    const tels = (c.tel || []).map(x => String(x).trim()).filter(Boolean), mob = tels.find(isMobNo), other = tels.find(x => x !== mob);
-    return { name: String(c.name || '').trim(), mobile: mob ? fmtNo(mob) : '', tel: other ? fmtNo(other) : '' };
-  };
-  /* 여러 명을 한꺼번에 저장 — 위 「보험사명」을 모두에게 붙이고, 이름·번호가 없거나 이미 있는 사람은 건너뛴다 */
-  function importMany(arr) {
-    const ins = $('#mgF_insurer', mg).value.trim(), list = mgGet(); let add = 0, skip = 0;
-    arr.forEach(v => {
-      if (!v.name || (!v.mobile && !v.tel)) { skip++; return; }
-      if (list.some(x => x.name === v.name && (v.mobile ? (x.mobile || '') === v.mobile : (x.tel || '') === v.tel))) { skip++; return; }   // 이름과 대표번호가 같으면 같은 사람
-      list.push({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + add, insurer: ins, name: v.name, mobile: v.mobile, tel: v.tel }); add++;
-    });
-    if (!add) { mgWarn('새로 저장할 연락처가 없어요(이름이나 번호가 없거나 이미 저장돼 있어요).'); return false; }
-    if (!mgSet(list)) { mgWarn('저장하지 못했어요. 다시 눌러 주세요.'); return false; }
-    A.toast(add + '명을 저장했습니다' + (skip ? ' (' + skip + '명은 건너뜀)' : ''));
-    showMgList(); history.back();
-    return true;
-  }
-  let picking = false;
-  async function pickContact() {
-    if (picking) return;
-    picking = true; const btn = $('#mgPick', mg); btn.disabled = true; $('#mgErr', mg).hidden = true;
-    try {
-      const r = await selectContacts();
-      if (!r || !r.length) { mgWarn('선택된 연락처가 없어요. 이 폰은 연락처 창이 바로 닫힐 수 있어요.' + HOW); return; }
-      const arr = r.map(c => parseTel({ name: c.name && c.name[0], tel: c.tel }));
-      if (arr.length === 1) {
-        const v = arr[0], set = (k, x) => { if (x) $('#mgF_' + k, mg).value = x; };
-        set('name', v.name); set('mobile', v.mobile); set('tel', v.tel);
-        if (!v.mobile && !v.tel) mgWarn('그 연락처에는 번호가 없어요.');
-        else A.toast('연락처를 가져왔습니다. 보험사명을 확인해 주세요');
-        return;
-      }
-      importMany(arr);
-    } catch (e) {
-      const n = e && e.name;
-      if (n === 'AbortError') mgWarn('선택된 연락처가 없어요.' + HOW);
-      else if (n === 'TimeoutError') mgWarn('연락처 창이 응답하지 않았어요.' + HOW);
-      else if (n === 'InvalidStateError') mgWarn('연락처 창이 이미 열려 있어요. 잠시 뒤 다시 눌러 주세요.');
-      else mgWarn('연락처를 열지 못했어요' + (n ? '(' + n + ')' : '') + '.' + HOW);
-    } finally { picking = false; btn.disabled = false; }
-  }
-  /* 연락처 파일(.vcf) — 삼성 연락처 등에서 여러 명을 골라 내보낸 vCard. 줄 이어쓰기와 한글 인코딩(QUOTED-PRINTABLE)도 읽는다 */
-  function parseVcf(text) {
-    const qp = (s, cs) => {
-      try {
-        const by = [], enc = new TextEncoder();
-        for (let i = 0; i < s.length; i++) {
-          if (s[i] === '=' && /^[0-9A-Fa-f]{2}$/.test(s.substr(i + 1, 2))) { by.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
-          else enc.encode(s[i]).forEach(x => by.push(x));
-        }
-        return new TextDecoder(/euc|ks_c|949/i.test(cs || '') ? 'euc-kr' : 'utf-8').decode(Uint8Array.from(by));
-      } catch (e) { return s; }
-    };
-    const raw = String(text || '').replace(/\r\n?/g, '\n').split('\n'), lines = [];
-    for (let i = 0; i < raw.length; i++) {
-      let ln = raw[i];
-      if (/QUOTED-PRINTABLE/i.test(ln)) while (/=$/.test(ln) && i + 1 < raw.length) ln = ln.slice(0, -1) + raw[++i];   // QP 줄 이어쓰기
-      else while (i + 1 < raw.length && /^[ \t]/.test(raw[i + 1])) ln += raw[++i].slice(1);                              // 일반 줄 이어쓰기
-      lines.push(ln);
-    }
-    const out = []; let cur = null;
-    lines.forEach(line => {
-      if (/^BEGIN:VCARD/i.test(line)) { cur = { fn: '', n: '', tels: [] }; return; }
-      if (/^END:VCARD/i.test(line)) { if (cur) out.push(parseTel({ name: cur.fn || cur.n, tel: cur.tels })); cur = null; return; }
-      if (!cur) return;
-      const i = line.indexOf(':'); if (i < 0) return;
-      const key = line.slice(0, i), val = line.slice(i + 1), K = key.split(';')[0].toUpperCase();
-      if (K !== 'FN' && K !== 'N' && K !== 'TEL') return;
-      const dec = /QUOTED-PRINTABLE/i.test(key) ? qp(val, (key.match(/CHARSET=([^;:]+)/i) || [])[1]) : val;
-      if (K === 'FN') cur.fn = dec.trim();
-      else if (K === 'N') cur.n = dec.split(';').map(s => s.trim()).filter(Boolean).join('');
-      else cur.tels.push(dec.trim());
-    });
-    return out;
-  }
-  /* 붙여넣은 목록 — 한 줄에 한 명. 번호와 이름의 순서·구분(공백·쉼표·탭)은 가리지 않는다 */
-  function parseLines(text) {
-    return String(text || '').split(/\n/).map(s => s.trim()).filter(Boolean).map(s => {
-      const m = s.match(/(\+?\d[\d\- ().]{7,}\d)/), no = m ? m[1].trim() : '';
-      const name = s.replace(no, ' ').replace(/[,;\t|]+/g, ' ').replace(/\s+/g, ' ').trim();
-      return parseTel({ name, tel: no ? [no] : [] });
-    });
   }
   const mgCur = () => mgGet().find(x => x.id === mgSel);
   async function mgSend() {
