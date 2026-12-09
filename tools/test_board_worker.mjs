@@ -1,0 +1,94 @@
+/* 게시판 Worker 점검 — 진짜 SQLite(node:sqlite)로 등록·제한·관리자 동작을 확인한다.  node tools/test_board_worker.mjs */
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import worker, { validate } from './board_worker.js';
+
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.error('실패:', m); } };
+const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), m + ' → ' + JSON.stringify(a) + ' ≠ ' + JSON.stringify(b));
+
+const db = new DatabaseSync(':memory:'); db.exec(readFileSync(new URL('./board_schema.sql', import.meta.url), 'utf8'));
+const DB = { prepare(sql) { let a = []; const o = { bind(...x) { a = x; return o; },
+  async run() { const r = db.prepare(sql).run(...a); return { meta: { last_row_id: Number(r.lastInsertRowid), changes: Number(r.changes) } }; },
+  async first() { return db.prepare(sql).get(...a) || null; }, async all() { return { results: db.prepare(sql).all(...a) }; } }; return o; } };
+const env = { DB, ADMIN_KEY: 'test-admin-key-1234', ALLOW: 'good.example,localhost', IP_SALT: 's' };
+const O = 'https://good.example';
+let ipn = 1;
+const call = async (method, path, o = {}) => {
+  const h = { 'cf-connecting-ip': o.ip || '1.1.1.' + ipn };
+  if (o.origin !== null) h.origin = o.origin || O;
+  if (o.key) h['x-admin-key'] = o.key;
+  const r = await worker.fetch(new Request('https://w.test' + path, { method, headers: h, body: o.body ? JSON.stringify(o.body) : undefined }), env);
+  return { st: r.status, j: await r.json(), h: r.headers };
+};
+const post = (b, o) => call('POST', '/board/post', Object.assign({ body: b }, o));
+const good = { name: '목포 홍기사', cat: 'use', text: '스캔본은 어디로 가나요?' };
+
+// ── 글 검사
+eq(validate(good).ok, true, '정상 글');
+eq(validate(Object.assign({}, good, { cat: 'x' })).error, 'bad', '분류 없음');
+eq(validate(Object.assign({}, good, { text: ' ' })).error, 'bad', '빈 내용');
+eq(validate(Object.assign({}, good, { text: 'a'.repeat(501) })).error, 'bad', '501자');
+eq(validate(Object.assign({}, good, { text: 'a'.repeat(500) })).ok, true, '500자 허용');
+eq(validate(Object.assign({}, good, { name: '가'.repeat(13) })).error, 'bad', '이름 13자');
+for (const t of ['여기 보세요 http://a.b', 'www.test 보세요', 'kakao.com 에서', 'bit.ly/abc', 'HTTPS://X'])
+  ok(/인터넷 주소/.test(validate(Object.assign({}, good, { text: t })).message || ''), '링크 차단: ' + t);
+for (const t of ['010-1234-5678로 연락', '01012345678', '010 1234 5678', '010.1234.5678', '061-123-4567', '+82 10-1234-5678'])
+  ok(/전화번호/.test(validate(Object.assign({}, good, { text: t })).message || ''), '전화번호 차단: ' + t);
+ok(/번호판/.test(validate(Object.assign({}, good, { text: '12가3456 차량인데' })).message || ''), '번호판 차단');
+ok(/번호판/.test(validate(Object.assign({}, good, { text: '123 나 4567' })).message || ''), '번호판 차단(띄어쓰기)');
+for (const t of ['2026-12-09 15:00에 했어요', '요금 154,400원이 나와요', '12월 9일 야간 20시 이후 할증', '30% 가산이 맞나요? 1구간 42km'])
+  eq(validate(Object.assign({}, good, { text: t })).ok, true, '오탐 없음: ' + t);
+eq(validate(Object.assign({}, good, { name: '010-1111-2222' })).error, 'bad', '이름에 전화번호');
+eq(validate(Object.assign({}, good, { text: 'a‮b\u0000c\n\n\n\nd' })).text, 'abc\n\nd', '제어문자·빈 줄 정리');
+
+// ── 목록·등록
+let r = await call('GET', '/board/list'); eq([r.st, r.j.items.length, r.j.more], [200, 0, false], '빈 목록');
+eq(r.h.get('cache-control'), 'no-store', '목록은 저장하지 않음');
+r = await post(good); eq([r.st, r.j.ok, r.j.item.text, r.j.item.answer], [200, true, good.text, ''], '글 올리기');
+const id1 = r.j.item.id;
+r = await post(Object.assign({}, good, { text: '또 다른 질문입니다' })); eq([r.st, r.j.error], [429, 'rate'], '1분 안에 또 올리면 막힘');
+ok(r.j.retry > 0 && r.j.retry <= 60, '다시 시도 초');
+ipn++; r = await post(good); eq([r.st, r.j.error], [409, 'dup'], '같은 내용 반복 막힘');
+r = await post(Object.assign({}, good, { text: '답변이 달릴 질문' })); eq(r.st, 200, '다른 IP 의 다른 글');
+const id2 = r.j.item.id;
+r = await call('GET', '/board/list?limit=1'); eq([r.j.items.length, r.j.items[0].id, r.j.more], [1, id2, true], '최신이 먼저·더 있음');
+r = await call('GET', '/board/list?limit=1&before=' + id2); eq([r.j.items[0].id, r.j.more], [id1, false], '이전 쪽');
+ok(!('ip' in r.j.items[0]), 'IP 는 밖으로 안 나감');
+
+// ── 도배·방어
+ipn++; r = await post(Object.assign({}, good, { text: '숨은 칸', hp: 'x' })); eq([r.st, r.j.ok, r.j.item], [200, true, null], '숨은 칸은 저장 안 함');
+r = await call('GET', '/board/list'); eq(r.j.items.length, 2, '숨은 칸 글이 안 늘어남');
+r = await post(Object.assign({}, good, { text: '다른 사이트에서' }), { origin: 'https://evil.example' }); eq([r.st, r.j.error], [403, 'origin'], '허용 안 된 사이트');
+r = await post(Object.assign({}, good, { text: '출처 없음' }), { origin: null }); eq(r.st, 403, '출처 없는 글쓰기 막힘');
+r = await call('GET', '/board/list', { origin: 'https://evil.example' }); eq(r.st, 403, '허용 안 된 사이트의 읽기도 막힘');
+ok(!r.h.get('access-control-allow-origin'), 'CORS 허용 헤더 없음');
+r = await call('GET', '/board/list'); eq(r.h.get('access-control-allow-origin'), O, 'CORS 허용');
+// 하루 10건 한도
+ipn = 50; let blocked = 0;
+for (let i = 0; i < 12; i++) { db.exec("UPDATE posts SET at = at - 61000 WHERE ip != ''"); r = await post(Object.assign({}, good, { text: '하루 한도 시험 ' + i })); if (r.st === 429) blocked++; }
+eq(blocked, 2, '하루 10건 넘으면 막힘');
+
+// ── 관리자
+r = await call('GET', '/board/admin/ping'); eq([r.st, r.j.error], [401, 'key'], '키 없음');
+r = await call('GET', '/board/admin/ping', { key: 'test-admin-key-1234' }); eq([r.st, r.j.ok], [200, true], '키 맞음');
+r = await call('POST', '/board/admin/answer', { key: 'test-admin-key-1234', body: { id: id1, answer: '공유창으로 넘어가요.' } }); eq([r.st, r.j.changes], [200, 1], '답변 등록');
+r = await call('GET', '/board/list?limit=30'); const it = r.j.items.find(x => x.id === id1); eq(it.answer, '공유창으로 넘어가요.', '답변이 목록에 보임'); ok(it.answerAt > 0, '답변 시각');
+r = await call('POST', '/board/admin/answer', { key: 'test-admin-key-1234', body: { id: id1, answer: '' } }); eq(r.j.changes, 1, '답변 지움');
+r = await call('GET', '/board/list?limit=30'); eq(r.j.items.find(x => x.id === id1).answer, '', '다시 확인중');
+r = await call('POST', '/board/admin/answer', { key: 'wrong', body: { id: id1, answer: '해킹' } }); eq(r.st, 401, '틀린 키로 답변 불가');
+r = await call('POST', '/board/admin/delete', { key: 'test-admin-key-1234', body: { id: id1 } }); eq([r.st, r.j.changes], [200, 1], '글 삭제');
+r = await call('GET', '/board/list?limit=30'); ok(!r.j.items.find(x => x.id === id1), '삭제된 글 안 보임');
+r = await call('POST', '/board/admin/delete', { key: 'test-admin-key-1234', body: {} }); eq(r.st, 400, '글 번호 없음');
+r = await call('POST', '/board/admin/answer', { key: 'test-admin-key-1234', body: { id: id2, answer: 'a'.repeat(1001) } }); eq(r.st, 400, '답변 1001자');
+// 관리자 키 맞히기 시도 잠금
+ipn = 90; for (let i = 0; i < 5; i++) await call('GET', '/board/admin/ping', { key: 'guess' + i });
+r = await call('GET', '/board/admin/ping', { key: 'test-admin-key-1234' }); eq([r.st, r.j.error], [429, 'locked'], '5번 틀리면 맞는 키도 잠시 막힘');
+const noKey = await worker.fetch(new Request('https://w.test/board/admin/ping', { headers: { origin: O, 'cf-connecting-ip': '9.9.9.9', 'x-admin-key': 'x' } }), Object.assign({}, env, { ADMIN_KEY: 'short' }));
+eq(noKey.status, 500, '관리자 키가 짧으면 관리 기능 꺼짐');
+r = await call('GET', '/board/nothing'); eq(r.st, 404, '없는 주소');
+const opt = await worker.fetch(new Request('https://w.test/board/post', { method: 'OPTIONS', headers: { origin: O } }), env);
+eq([opt.status, opt.headers.get('access-control-allow-methods')], [204, 'GET, POST'], 'OPTIONS');
+
+console.log(fail ? '게시판 Worker 점검 — 통과 ' + pass + ' / 실패 ' + fail : '게시판 Worker 점검 — 통과 ' + pass + ' / 실패 0');
+process.exit(fail ? 1 : 0);
