@@ -129,7 +129,6 @@
         <dl class="abrows">${rows.map(r => '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>').join('')}</dl>
         <h3 class="suh">유의사항</h3>
         <ul class="sunote">${NOTICE.filter(Boolean).map(n => '<li>' + esc(n) + '</li>').join('')}</ul>
-        ${(window.TC_BRAND && TC_BRAND.boardApi) ? '<h3 class="suh">사용 횟수</h3><ul class="sunote"><li>서비스 개선을 위해 계산서 저장·전송·인쇄 같은 사용 횟수만 익명으로 집계합니다. 서류 내용·금액·차량번호·연락처·사진은 보내지 않습니다.</li></ul>' : ''}
         <h3 class="suh">출처와 글꼴</h3>
         <ul class="sunote"><li>요금: 국토교통부 신고·수리 구난형 특수자동차 운임·요금표(2020.10.1 시행).</li>${(window.TC_BRAND && TC_BRAND.geo === 'osm') ? '<li>주소 변환: © OpenStreetMap contributors (Nominatim).</li>' : (krOn() ? '<li>주소 변환: 카카오 지도 API.</li>' : '')}<li>글꼴: Pretendard (SIL Open Font License 1.1, © Kil Hyung-jin · Adobe).</li></ul>
         <button type="button" class="btn ghost bxbtn" id="abLog">업데이트 내역 보기</button>
