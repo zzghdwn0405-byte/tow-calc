@@ -640,10 +640,10 @@ html.hg-open{overflow:hidden}
 .hxd{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45)}
 .hxd[hidden]{display:none}
 .hxd-card{width:100%;max-width:340px;padding:24px 18px 16px;border-radius:20px;background:var(--h-card,#fff);color:var(--h-ink,#191F28);text-align:center}
-.hxd-card p{margin:0 0 20px;font-size:19px;font-weight:800;letter-spacing:-.03em}
+.hxd-card p{margin:0 0 8px;font-size:19px;font-weight:800;letter-spacing:-.03em}
+.hxd-card p.hxd-sub{margin:0 0 20px;font-size:15px;font-weight:500;letter-spacing:-.02em;color:var(--h-sub,#626C7A)}
 .hxd-row{display:flex;gap:8px}
 .hxd-row button{flex:1;min-height:50px;border:0;border-radius:14px;background:var(--h-bg,#F2F4F6);color:var(--h-ink,#191F28);font:inherit;font-size:16px;font-weight:700}
-.hxd-row button.go{background:var(--h-blue,#3182F6);color:#fff}
 .hxd-row button:focus-visible{outline:3px solid var(--h-blue,#3182F6);outline-offset:2px}
 html.hx-open{overflow:hidden}
 

@@ -170,38 +170,30 @@
 
   /* ── 홈에서 뒤로 가기 한 번에 꺼지지 않게 — 맨 아래에 받침 기록(tcRoot)을 깔아 두고 그 위에 실제 화면(tcTop)을 올린다.
         받침까지 내려오면(홈에서 뒤로 가기) 종료 확인창을 띄우고, 종료를 눌러야 앱에서 나간다. ── */
-  let xd = null, leaving = false;
+  let xd = null;
   const topPush = () => { try { history.pushState({ tcTop: 1 }, ''); } catch (e) {} };
   function closeExit() { if (xd) { xd.hidden = true; document.documentElement.classList.remove('hx-open'); } }
+  function cancelExit() { closeExit(); if (history.state && history.state.tcRoot) topPush(); }   // 취소하면 받침 위에 화면 기록을 다시 올려 둔다
   function openExit() {
     if (!xd) {
       xd = document.createElement('div');
       xd.className = 'hxd'; xd.hidden = true;
-      xd.setAttribute('role', 'alertdialog'); xd.setAttribute('aria-modal', 'true'); xd.setAttribute('aria-labelledby', 'hxT');
-      xd.innerHTML = '<div class="hxd-card"><p id="hxT">종료하시겠습니까?</p><div class="hxd-row"><button type="button" data-x="no">취소</button><button type="button" data-x="yes" class="go">종료</button></div></div>';
+      xd.setAttribute('role', 'alertdialog'); xd.setAttribute('aria-modal', 'true'); xd.setAttribute('aria-labelledby', 'hxT'); xd.setAttribute('aria-describedby', 'hxS');
+      xd.innerHTML = '<div class="hxd-card"><p id="hxT">종료하시겠습니까?</p><p id="hxS" class="hxd-sub">뒤로 가기를 한 번 더 누르면 종료됩니다</p><div class="hxd-row"><button type="button" data-x="no">취소</button></div></div>';
       document.body.appendChild(xd);
-      xd.addEventListener('click', e => {
-        const b = e.target.closest('[data-x]');
-        if (b && b.dataset.x === 'yes') leaveApp(); else if (b || e.target === xd) closeExit();
-      });
-      document.addEventListener('keydown', e => { if (e.key === 'Escape' && xd && !xd.hidden) closeExit(); });
+      xd.addEventListener('click', e => { if (e.target.closest('[data-x]') || e.target === xd) cancelExit(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && xd && !xd.hidden) cancelExit(); });
     }
     xd.hidden = false; document.documentElement.classList.add('hx-open');
     const f = xd.querySelector('[data-x="no"]'); if (f) f.focus();
   }
-  function leaveApp() {
-    closeExit(); leaving = true;
-    try { window.close(); } catch (e) {}                          // 누르자마자 닫기부터 시도(설치된 앱에서는 이게 가장 빠르다)
-    try { history.go(-2); } catch (e) {}                          // 안 닫히면 기록(tcTop·tcRoot) 두 칸을 한 번에 건너뛰어 앱 밖으로 나간다
-    setTimeout(() => { if (document.visibilityState === 'visible') { leaving = false; if (history.state && history.state.tcRoot) topPush(); } }, 1200);
-  }
+  /* 앱을 끄는 것은 폰의 「뒤로 가기」뿐이다(화면 버튼으로는 설치한 앱을 끌 수 없다). 그래서 확인창을 띄운 채 받침(tcRoot)에 머물러 두고,
+     그 상태에서 뒤로 가기를 한 번 더 누르면 폰이 앱을 바로 끈다. 취소하면 화면 기록을 다시 올린다. */
   function onRoot() {
-    if (leaving) return;
-    topPush();                                                    // 받침에 내려왔으니 화면 기록을 다시 올려 둔다(앱은 그대로 떠 있음)
-    if (xd && !xd.hidden) { closeExit(); return; }                // 확인창이 떠 있을 때 뒤로 가기 = 취소
-    if (gear && !gear.hidden) { closeGear(); return; }            // 설정 시트가 열려 있으면 시트만 닫는다
-    if (document.querySelector('.docpanel:not([hidden])') || document.documentElement.classList.contains('wn-open')) return;
-    if (cur !== 'home') { show('home'); return; }
+    if (xd && !xd.hidden) return;
+    if (gear && !gear.hidden) { topPush(); closeGear(); return; }            // 설정 시트가 열려 있으면 시트만 닫는다
+    if (document.querySelector('.docpanel:not([hidden])') || document.documentElement.classList.contains('wn-open')) { topPush(); return; }
+    if (cur !== 'home') { topPush(); show('home'); return; }
     openExit();
   }
   /* 받침 기록은 손가락으로 화면을 한 번 누른 뒤에 깐다 — 크롬은 화면을 만지기 전에 쌓은 기록을 뒤로 가기에서 건너뛰어 버린다 */
