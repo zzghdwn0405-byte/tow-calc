@@ -254,9 +254,8 @@
           <div id="bxPho" hidden></div>
           <button type="button" class="btn bxbtn" id="bxPay" hidden>입금 처리</button>
           <button type="button" class="btn ghost bxbtn" id="bxTaxOne" hidden>이 계산서만 세무 자료로 <small>한 건만 골라서 엑셀·홈택스 양식으로</small></button>
-          <button type="button" class="btn bxbtn" id="bxMgSend" hidden>담당자에게 파일전송</button>
           <button type="button" class="dclear" id="bxDel">이 서류 지우기</button></div></div>
-      <footer class="dact"><button type="button" class="btn" id="bxSend">스캔본 보내기</button><button type="button" class="btn ghost" id="bxPdf">PDF</button><button type="button" class="btn ghost" id="bxPrint">인쇄</button></footer>`;
+      <footer class="dact"><button type="button" class="btn" id="bxSend">스캔본 보내기</button><button type="button" class="btn ghost" id="bxPdf">PDF</button><button type="button" class="btn ghost" id="bxPrint">인쇄</button><p class="dsendcap">카톡·문자로 보험담당자에게 보내기</p></footer>`;
     document.body.appendChild(view);
 
     phui = photoUI($('#bxPho', view), () => (cur ? cur.id : ''));
@@ -278,8 +277,7 @@
     $('#bxPdf', view).addEventListener('click', () => send('pdf'));
     $('#bxEdit', view).addEventListener('click', startEdit);
     $('#bxPrint', view).addEventListener('click', doPrint);
-    $('#bxMgr', panel).addEventListener('click', () => openMg('manage'));
-    $('#bxMgSend', view).addEventListener('click', () => { if (cur) openMg('pick'); });
+    $('#bxMgr', panel).addEventListener('click', () => openMg());
     $('#bxTaxOne', view).addEventListener('click', () => { if (cur && window.TowTax) TowTax.open({ ids: [cur.id] }); });
     $('#bxPay', view).addEventListener('click', async () => {
       if (!cur) return;
@@ -339,7 +337,6 @@
     const pb = $('#bxPay', view); if (!cur) return;
     pb.hidden = cur.type !== 'bill';
     const tb = $('#bxTaxOne', view); if (tb) tb.hidden = cur.type !== 'bill';
-    const mb = $('#bxMgSend', view); if (mb) mb.hidden = cur.type !== 'bill';
     pb.textContent = cur.paid ? '입금 처리 취소 (입금완료 ' + (cur.paidAt ? stamp(cur.paidAt) : '') + ')' : '입금 처리';
     pb.classList.toggle('ghost', !!cur.paid);
   }
@@ -393,7 +390,7 @@
   const mgGet = () => { try { const a = JSON.parse(localStorage.getItem(MGK) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id) : []; } catch (e) { return []; } };
   const mgSet = a => { try { localStorage.setItem(MGK, JSON.stringify(a)); return true; } catch (e) { return false; } };
   const telOf = s => String(s || '').replace(/[^\d+]/g, '');
-  let mg = null, mgPh = null, mgMode = 'manage', mgSel = '', mgEdit = null;
+  let mg = null, mgEdit = null;
   const MGF = [['insurer', '보험사명', 'text', '예) 현대해상'], ['name', '이름', 'text', '담당자 이름'], ['mobile', '휴대폰', 'tel', '010-0000-0000'], ['fax', '팩스번호', 'tel', ''], ['tel', '전화번호', 'tel', '']];
   const mgSub = m => [m.mobile, m.fax ? '팩스 ' + m.fax : '', m.tel ? '전화 ' + m.tel : ''].filter(Boolean).join(' · ');
   function buildMg() {
@@ -404,9 +401,7 @@
       <header class="dtop"><button type="button" class="tbtn sq" id="mgClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="mgT">보험담당자</h2></header>
       <div class="dbody">
         <div class="dform" id="mgListV"><p class="dnote" id="mgHint"></p><button type="button" class="btn ghost bxbtn" id="mgAdd">담당자 추가</button><div class="bxlist" id="mgList"></div>
-          <div id="mgWhat" hidden><p class="dnote">보낼 것을 확인하세요. 체크한 것이 공유창으로 한 번에 넘어가요.</p>
-            <div class="bxlist"><button type="button" class="bxit mgbill" id="mgBill" aria-pressed="true"><span class="bxmain"><b>견인비 계산서 (스캔본)</b><small id="mgBillS"></small></span><span class="mgck" aria-hidden="true">✓</span></button></div>
-            <div id="mgPho"></div></div></div>
+          </div>
         <div class="dform" id="mgEditV" hidden><p class="dwarn" id="mgErr" role="alert" hidden></p>
           ${MGF.map(f => `<label class="fld" for="mgF_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="mgF_${f[0]}" data-k="${f[0]}" type="${f[2]}" placeholder="${f[3]}" autocomplete="off"></span></label>`).join('')}
           <label class="fld" for="mgF_memo"><span class="fl">메모</span><span class="fi"><textarea id="mgF_memo" data-k="memo" rows="3" placeholder="예) 평일 오전 연락"></textarea></span></label>
@@ -416,35 +411,29 @@
     document.body.appendChild(mg);
     $('#mgClose', mg).addEventListener('click', closeMg);
     $('#mgAdd', mg).addEventListener('click', () => showMgEdit(null));
-    $('#mgBill', mg).addEventListener('click', e => { const b = e.currentTarget, on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); });
-    mgPh = photoUI($('#mgPho', mg), () => cur && cur.id);
     $('#mgList', mg).addEventListener('click', e => {
       const b = e.target.closest('.bxit'); if (!b) return;
-      if (mgMode === 'pick') { mgSel = b.dataset.id; paintMg(); }
-      else showMgEdit(mgGet().find(x => x.id === b.dataset.id) || null);
+      showMgEdit(mgGet().find(x => x.id === b.dataset.id) || null);
     });
     arm($('#mgDel', mg), '이 담당자 지우기', () => {
       if (!mgEdit || !mgEdit.id) return;
-      mgSet(mgGet().filter(x => x.id !== mgEdit.id)); if (mgSel === mgEdit.id) mgSel = '';
+      mgSet(mgGet().filter(x => x.id !== mgEdit.id));
       A.toast('담당자를 지웠습니다'); showMgList(); history.back();
     });
     $('#mgFoot', mg).addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.id === 'mgSave') saveMg(); else if (b.id === 'mgSend') mgSend();
+      if (b.id === 'mgSave') saveMg();
     });
     mg.addEventListener('keydown', e => { if (e.key === 'Escape') closeMg(); });
   }
   function foot(html, cls) { const f = $('#mgFoot', mg); f.hidden = !html; f.className = 'dact ' + (cls || 'one'); f.innerHTML = html || ''; }
   function paintMg() {
-    const a = mgGet(), pick = mgMode === 'pick', ins = cur && cur.insurer ? String(cur.insurer).replace(/\s/g, '') : '';
-    if (pick && ins) a.sort((x, y) => (String(y.insurer || '').replace(/\s/g, '') === ins) - (String(x.insurer || '').replace(/\s/g, '') === ins));
-    $('#mgT', mg).textContent = pick ? '담당자 선택' : '보험담당자';
-    $('#mgHint', mg).textContent = pick ? '받을 담당자를 고르고, 보낼 것을 확인한 뒤 「보내기」를 누르세요. 공유창에서 카카오톡이나 문자 앱을 고르면 돼요.' : '담당자를 저장해 두면 서류함에서 계산서를 열어 「담당자에게 파일전송」으로 바로 보낼 수 있어요. 이 폰에만 저장돼요.';
-    $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}" aria-pressed="${pick && m.id === mgSel}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span>${pick && m.id === mgSel ? '<span class="mgck" aria-hidden="true">✓</span>' : ''}</button>`).join('')
+    const a = mgGet();
+    $('#mgT', mg).textContent = '보험담당자';
+    $('#mgHint', mg).textContent = '자주 연락하는 보험담당자의 이름과 번호를 저장해 두는 곳이에요. 이 폰에만 저장돼요.';
+    $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span></button>`).join('')
       : '<p class="rempty">아직 저장한 담당자가 없어요. 위의 「담당자 추가」로 만들어 주세요.</p>';
-    $('#mgWhat', mg).hidden = !pick;
-    if (pick) { const ok = !!a.find(m => m.id === mgSel); foot(`<button type="button" class="btn" id="mgSend"${ok ? '' : ' disabled'}>보내기</button>`, 'one'); }
-    else foot('');
+    foot('');
   }
   function showMgList() { mgEdit = null; $('#mgEditV', mg).hidden = true; $('#mgListV', mg).hidden = false; paintMg(); }
   function showMgEdit(m) {
@@ -465,26 +454,11 @@
     const a = mgGet(), id = mgEdit && mgEdit.id ? mgEdit.id : 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), rec = Object.assign({ id }, v);
     const i = a.findIndex(x => x.id === id); if (i >= 0) a[i] = rec; else a.push(rec);
     if (!mgSet(a)) { er.textContent = '저장하지 못했어요. 다시 눌러 주세요.'; er.hidden = false; return; }
-    if (mgMode === 'pick') mgSel = id;
     A.toast('담당자를 저장했습니다');
     showMgList(); history.back();   // 목록부터 바로 다시 그리고, 화면 기록은 한 칸 뒤로
   }
-  const mgCur = () => mgGet().find(x => x.id === mgSel);
-  async function mgSend() {
-    const m = mgCur(); if (!m || !cur) return;
-    const withBill = $('#mgBill', mg).getAttribute('aria-pressed') === 'true';
-    const ph = await mgPh.selected().catch(() => []);
-    if (!withBill && !ph.length) { A.toast('보낼 것을 하나 이상 체크해 주세요'); return; }
-    try {
-      const items = (withBill ? [{ blob: cur.blob, name: nameOf(cur) + '.png' }] : []).concat(ph.map((p, i) => ({ blob: p.blob, name: phName(cur, i) })));
-      const r = items.length > 1 ? await U.deliverMany(items, KIND[cur.type]) : await U.deliver(items[0].blob, items[0].name, KIND[cur.type]);
-      if (r === 'saved') A.toast(items.length > 1 ? '파일 ' + items.length + '개를 저장했습니다' : '이미지를 저장했습니다');
-    } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
-  }
-  function openMg(mode) {
+  function openMg() {
     if (!mg) buildMg();
-    mgMode = mode; if (mode === 'manage') mgSel = '';
-    if (mode === 'pick' && cur) { $('#mgBill', mg).setAttribute('aria-pressed', 'true'); $('#mgBillS', mg).textContent = [cur.carNo, cur.total ? num(cur.total) + '원' : ''].filter(Boolean).join(' · '); mgPh.render(); }
     showMgList();
     mg.hidden = false; document.documentElement.classList.add('doc-open');
     try { history.pushState({ bx: 3 }, ''); } catch (e) {}

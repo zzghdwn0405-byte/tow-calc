@@ -894,12 +894,7 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 #mg .dact:not(.one){grid-template-columns:1.4fr 1.2fr 1fr}
 #mg textarea{width:100%;min-height:76px;resize:vertical;font:inherit;color:inherit;background:transparent;border:0;outline:0;padding:0}
 #mg .mgit{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
-#mg .mgit[aria-pressed="true"],#mg .mgbill[aria-pressed="true"]{border-color:var(--blue,#3182F6);box-shadow:0 0 0 1px var(--blue,#3182F6) inset}
-#mg .mgck{flex:none;font-weight:700;color:var(--blue,#3182F6)}
 #mg .btn[disabled]{opacity:.45}
-#mg .mgbill .mgck{visibility:hidden}
-#mg .mgbill[aria-pressed="true"] .mgck{visibility:visible}
-#mg #mgWhat{margin-top:14px}
 
 /* 삼성 인터넷 안내 띠 (홈) */
 .hbn{display:flex;align-items:flex-start;gap:6px;margin:0 0 10px;padding:12px 8px 12px 14px;border-radius:14px;background:var(--h-card);box-shadow:0 0 0 1px var(--blue,#3182F6) inset}
@@ -957,3 +952,5 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 /* 서류 보기 — 오른쪽 위 「수정」 */
 #bxEdit{margin-left:auto;margin-right:14px;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font-size:16px;font-weight:800}
 #bxEdit[hidden]{display:none}
+
+.dact .dsendcap{grid-column:1/-1;margin:-2px 0 0;text-align:center;font-size:13px;font-weight:500;color:var(--ink2);line-height:1.4}
