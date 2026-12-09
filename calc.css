@@ -904,6 +904,16 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 #mg .dact:not(.one){grid-template-columns:1.4fr 1.2fr 1fr}
 #mg textarea{width:100%;min-height:76px;resize:vertical;font:inherit;color:inherit;background:transparent;border:0;outline:0;padding:0}
 #mg .mgit{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+#mg .mgrow{display:flex;align-items:center;gap:4px;margin:0 0 10px;padding-right:10px;border-radius:18px;background:var(--sheet)}
+#mg .mgrow .bxit{flex:1;min-width:0;width:auto;background:transparent}
+#mg .mgbt{flex:none;display:flex;gap:6px}
+#mg .mgb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:52px;height:56px;padding:0;border:0;border-radius:14px;background:transparent;color:var(--ink2);font:inherit;text-decoration:none}
+#mg .mgb svg{width:23px;height:23px;padding:10px;box-sizing:content-box;border-radius:50%}
+#mg .mgb em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:-.02em}
+#mg .mgb.sms svg{background:color-mix(in srgb,#3182F6 16%,transparent);color:#3182F6}
+#mg .mgb.tel svg{background:color-mix(in srgb,#1FA862 18%,transparent);color:#1FA862}
+#mg .mgb.off{opacity:.4}
+#mg .mgb:active{background:var(--wash)}
 #mg .btn[disabled]{opacity:.45}
 
 /* 삼성 인터넷 안내 띠 (홈) */

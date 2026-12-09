@@ -398,6 +398,17 @@
   let mg = null, mgEdit = null;
   const MGF = [['insurer', '보험사명', 'text', '예) 현대해상'], ['name', '이름', 'text', '담당자 이름'], ['mobile', '휴대폰', 'tel', '010-0000-0000'], ['fax', '팩스번호', 'tel', ''], ['tel', '전화번호', 'tel', '']];
   const mgSub = m => [m.mobile, m.fax ? '팩스 ' + m.fax : '', m.tel ? '전화 ' + m.tel : ''].filter(Boolean).join(' · ');
+  /* 담당자 카드 오른쪽 「문자」「전화」 버튼 — 휴대폰 번호로 문자, 휴대폰(없으면 일반 전화번호)으로 전화. 팩스 번호는 쓰지 않는다.
+     번호가 하나도 없으면 버튼을 그리지 않고, 문자 번호만 없으면 문자 버튼은 흐리게 두고 누르면 안내만 띄운다. */
+  const MG_SMS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1Z"/></svg>';
+  const MG_TEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>';
+  function mgBtns(m) {
+    const sms = telOf(m.mobile), call = telOf(m.mobile) || telOf(m.tel);
+    if (!call) return '';
+    return '<span class="mgbt">'
+      + (sms ? `<a class="mgb sms" href="sms:${esc(sms)}" aria-label="${esc(m.name)}에게 문자">${MG_SMS}<em>문자</em></a>` : `<button type="button" class="mgb sms off" data-off="1" aria-label="문자 (휴대폰 번호 없음)">${MG_SMS}<em>문자</em></button>`)
+      + `<a class="mgb tel" href="tel:${esc(call)}" aria-label="${esc(m.name)}에게 전화">${MG_TEL}<em>전화</em></a></span>`;
+  }
   function buildMg() {
     mg = document.createElement('section');
     mg.id = 'mg'; mg.className = 'docpanel'; mg.hidden = true;
@@ -417,6 +428,8 @@
     $('#mgClose', mg).addEventListener('click', closeMg);
     $('#mgAdd', mg).addEventListener('click', () => showMgEdit(null));
     $('#mgList', mg).addEventListener('click', e => {
+      if (e.target.closest('[data-off]')) { A.toast('문자를 보낼 휴대폰 번호가 없어요'); return; }
+      if (e.target.closest('.mgb')) return;   // 문자·전화 링크는 폰 앱으로 넘기고 수정 화면은 열지 않는다
       const b = e.target.closest('.bxit'); if (!b) return;
       showMgEdit(mgGet().find(x => x.id === b.dataset.id) || null);
     });
@@ -436,7 +449,7 @@
     const a = mgGet();
     $('#mgT', mg).textContent = '보험담당자';
     $('#mgHint', mg).textContent = '자주 연락하는 보험담당자의 이름과 번호를 저장해 두는 곳이에요. 이 폰에만 저장돼요.';
-    $('#mgList', mg).innerHTML = a.length ? a.map(m => `<button type="button" class="bxit mgit" data-id="${esc(m.id)}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span></button>`).join('')
+    $('#mgList', mg).innerHTML = a.length ? a.map(m => `<div class="mgrow"><button type="button" class="bxit mgit" data-id="${esc(m.id)}"><span class="bxmain"><b>${esc(m.name)}${m.insurer ? ' · ' + esc(m.insurer) : ''}</b><small>${esc(mgSub(m)) || '번호 없음'}</small></span></button>${mgBtns(m)}</div>`).join('')
       : '<p class="rempty">아직 저장한 담당자가 없어요. 위의 「담당자 추가」로 만들어 주세요.</p>';
     foot('');
   }
