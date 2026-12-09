@@ -632,9 +632,11 @@
     panel.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="docClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>표준계산서</h2></header>
       <div class="dbody">
-        <div class="dsum" id="docSum" aria-live="polite"></div>
+        <div class="dcard">
+          <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><span class="dpill"><b id="docInsVal">선택하기</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden>${INS.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">기타 (직접 입력)<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
+          <div class="dsum" id="docSum" aria-live="polite"></div>
+        </div>
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
-        <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><b id="docInsVal">선택하세요</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden>${INS.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">기타 (직접 입력)<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div id="docPho" class="dpho"></div>
         <div class="dform">
@@ -654,10 +656,10 @@
     cv = $('#docCv');
 
     $$('[data-f]', panel).forEach(inp => {
-      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') { const iv = $('#docInsVal', panel); iv.textContent = inp.value.trim() || '기타 (직접 입력)'; iv.classList.toggle('on', !!inp.value.trim()); } save(); repaint(); });
+      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') setInsVal(inp.value.trim() || '기타 (직접 입력)', !!inp.value.trim()); save(); repaint(); });
     });
     panel.addEventListener('click', e => {
-      if (e.target.closest('#docInsBtn')) { const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); return; }
+      if (e.target.closest('#docInsBtn')) { $('#docInsBtn', panel).classList.remove('attn'); const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); return; }
       const ib = e.target.closest('#docIns button');
       if (ib) {
         $('#docIns', panel).hidden = true; $('#docInsBtn', panel).setAttribute('aria-expanded', 'false');
@@ -681,7 +683,7 @@
       const z = panel.classList.toggle('zoomed');
       $('#docZoom').textContent = z ? '작게 보기' : '크게 보기';
     });
-    $('#docShare', panel).addEventListener('click', () => run('png'));
+    $('#docShare', panel).addEventListener('click', () => { if (insGuard()) return; run('png'); });
     const syncPaper = () => { $$('#docPaper [data-paper]', panel).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.paper === paper()))); $$('#docColor [data-color]', panel).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.color === colorMode()))); };
     const syncView = () => $$('#docTabs [data-view]', panel).forEach(x => x.setAttribute('aria-selected', String(x.dataset.view === view)));
     panel.addEventListener('click', e => {
@@ -693,8 +695,8 @@
       if (vb) { view = vb.dataset.view; syncView(); paint(); replayPv('fade'); }
     });
     syncPaper();
-    $('#docSave', panel).addEventListener('click', e => busy(e.currentTarget, '저장 중…', saveOnly));
-    $('#docPrint', panel).addEventListener('click', e => busy(e.currentTarget, '준비 중…', doPrint));
+    $('#docSave', panel).addEventListener('click', e => { if (insGuard()) return; busy(e.currentTarget, '저장 중…', saveOnly); });
+    $('#docPrint', panel).addEventListener('click', e => { if (insGuard()) return; busy(e.currentTarget, '준비 중…', doPrint); });
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
     window.addEventListener('popstate', () => { if (!panel.hidden) hide(); });
     const clr = $('#docClear', panel); let armed = 0;
@@ -712,11 +714,29 @@
   /* 이번 건 정보만 비운다(회사·견인차·작업자는 남김). 구난동의서 등 같은 건의 다른 서류도 함께 비운다 */
   function clearCase() {
     ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
-    P.date = today(); insOwn = false; save();
+    P.date = today(); insOwn = false; insWarned = false; save();
     if (window.TowBox && TowBox.editEnd) TowBox.editEnd();
     if (window.TowBox && TowBox.photos) TowBox.photos.delDoc('draft').then(() => { if (phui) phui.render(); }).catch(() => {});
     if (panel) { sync(); repaint(); }
     (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });
+  }
+  /* 보험사 버튼 글자 — 고르기 전엔 파란 「선택하기」, 고른 뒤엔 연한 파랑에 이름 */
+  function setInsVal(text, on) {
+    const iv = $('#docInsVal', panel); iv.textContent = text;
+    iv.parentElement.classList.toggle('on', !!on);
+    if (on) $('#docInsBtn', panel).classList.remove('attn');
+  }
+  /* 보험사를 안 골랐으면 보내기·저장·인쇄 때 한 번만 알려 준다. 알린 뒤 다시 누르면 그대로 진행한다 */
+  let insWarned = false;
+  function insGuard() {
+    if (String(P.insurer || '').trim()) { insWarned = false; return false; }
+    if (insWarned) return false;
+    insWarned = true;
+    const b = $('#docInsBtn', panel), c = $('.dcard', panel);
+    b.classList.add('attn');
+    try { c.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) { c.scrollIntoView(); }
+    A.toast('보험사를 먼저 골라 주세요. 그대로 하려면 한 번 더 누르세요');
+    return true;
   }
   function sync() {
     $$('[data-f]', panel).forEach(inp => { if (document.activeElement !== inp) inp.value = P[inp.dataset.f] || ''; });
@@ -724,13 +744,13 @@
     $$('[data-chk]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.chk].indexOf(b.dataset.v) >= 0))));
     const own = insOwn || !!(P.insurer && INS.indexOf(P.insurer) < 0);   // 목록에 없는 이름이 들어 있으면 직접 입력으로 본다
     $$('#docIns button', panel).forEach(b => b.setAttribute('aria-selected', String(b.dataset.ins ? (!own && P.insurer === b.dataset.ins) : own)));
-    const iv = $('#docInsVal', panel); iv.textContent = P.insurer || (own ? '기타 (직접 입력)' : '선택하세요'); iv.classList.toggle('on', !!P.insurer);
+    setInsVal(P.insurer || (own ? '기타 (직접 입력)' : '선택하기'), !!P.insurer);
     $('#docInsIn', panel).hidden = !own;
   }
   function open() {
     if (!panel) build();
     if (!P.date) { P.date = today(); save(); }
-    sync(); lastTot = null;
+    sync(); lastTot = null; insWarned = false;
     const g4 = $('[data-g="g4"]', panel);
     g4.open = !(P.sName && P.sReg && P.sTel) ? true : g4.open;   // 공급자 정보가 비어 있으면 처음에 펼쳐 둔다
     panel.hidden = false;

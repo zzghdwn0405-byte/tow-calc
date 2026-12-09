@@ -162,7 +162,7 @@ button{cursor:pointer}
 .basis summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
 .basis ul{margin:0;padding:0 0 4px 18px;display:flex;flex-direction:column;gap:7px;line-height:1.55}
 
-.toast{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translate(-50%,10px);padding:13px 20px;border-radius:12px;background:var(--ink);color:var(--ink-on);font-size:14.5px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translate(-50%,10px);padding:13px 20px;border-radius:12px;background:var(--ink);color:var(--ink-on);font-size:14.5px;font-weight:700;opacity:0;pointer-events:none;transition:.2s;z-index:60;width:max-content;max-width:90vw;text-align:center;text-wrap:balance}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 
 /* 넓은 화면(폴드 펼침·태블릿) — 왼쪽 입력, 오른쪽에 합계·내역을 붙여 둔다 */
@@ -224,7 +224,7 @@ html.doc-open,html.doc-open body{overflow:hidden}
   .dpv{position:sticky;top:0;margin:0;width:100%;max-width:560px;justify-self:end;grid-column:2;grid-row:1 / span 20}
   .dbody > :not(.dpv){grid-column:1}
   .dbody > .dpho{width:100%;max-width:none;margin:0 0 14px}
-  .docpanel .dbody > .dsum{max-width:none;margin:2px 0 12px}
+  .docpanel .dbody > .dcard{max-width:none;margin:2px 0 12px}
   .docpanel.zoomed .pvbox{max-height:calc(100vh - 150px)}
 }
 #printArea{display:none}
@@ -921,23 +921,28 @@ html[data-view][data-theme="dark"] .rc-now{background:rgba(49,130,246,.18);color
 .hbn p{flex:1;margin:0;font-size:13px;line-height:1.55}
 .hbn button{flex:none;width:36px;height:36px;margin:-6px 0;border:0;border-radius:10px;background:transparent;color:inherit;font-size:20px;line-height:1}
 
-/* 보험사 고르기 — 미리보기 바로 위. 누르면 목록이 펼쳐지고, 고른 이름이 계산서 왼쪽 위 「보험사 :」 자리에 들어간다 */
-.dins{margin:0 0 12px}
-.dinsbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:0 16px;border:0;border-radius:16px;background:var(--sheet);color:var(--ink);text-align:left;font:inherit}
+/* 보험사 고르기 — 맨 위 요약 카드 첫 줄. 고르기 전엔 파란 「선택하기」 버튼, 고르면 연한 파랑 칸에 이름이 들어간다. 고른 이름이 계산서 왼쪽 위 「보험사 :」 자리에 들어간다 */
+.docpanel .dcard{max-width:560px;margin:2px auto 12px;border-radius:18px;background:var(--sheet)}
+.docpanel .dcard .dsum{max-width:none;margin:0;border-radius:0;background:transparent;border-top:1px solid var(--line)}
+.dins{margin:0}
+.dinsbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:0 14px 0 18px;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit}
 .dinsbtn .fl{flex:none;margin:0}
-.dinsbtn b{flex:1;min-width:0;font-size:16.5px;font-weight:800;letter-spacing:-.03em;color:var(--ink3);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dinsbtn b.on{color:var(--h-bt,#1B64DA)}
-.dinsbtn svg{flex:none;width:20px;height:20px;transition:transform .2s ease}
+.dpill{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:72%;margin-left:auto;padding:10px 12px 10px 18px;border-radius:999px;background:#3182F6;color:#fff}
+.dpill b{min-width:0;font-size:16px;font-weight:800;letter-spacing:-.03em;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dpill.on{background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA)}
+.dpill svg{flex:none;width:18px;height:18px;transition:transform .2s ease}
 .dinsbtn[aria-expanded="true"] svg{transform:rotate(180deg)}
-.dinslist{margin-top:6px;border-radius:16px;background:var(--sheet);overflow:hidden;animation:dinsin .18s ease-out}
-.dinslist button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 16px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left}
+.dinsbtn.attn .dpill{box-shadow:0 0 0 4px rgba(49,130,246,.35);animation:dpillattn .5s ease-out 2}
+.dinslist{margin:0;border-top:1px solid var(--line);background:transparent;overflow:hidden;animation:dinsin .18s ease-out}
+.dinslist button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:0 18px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:700;text-align:left}
 .dinslist button:first-child{border-top:0}
 .dinslist button i{font-style:normal;visibility:hidden;color:var(--h-bt,#1B64DA)}
 .dinslist button[aria-selected="true"]{color:var(--h-bt,#1B64DA)}
 .dinslist button[aria-selected="true"] i{visibility:visible}
-.dins .fld{margin-top:8px}
+.dins .fld{margin:0;padding:8px 18px 14px;border-top:1px solid var(--line)}
+@keyframes dpillattn{0%,100%{transform:none}30%{transform:translateX(-5px)}60%{transform:translateX(5px)}}
 @keyframes dinsin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.dinslist{animation:none}.dinsbtn svg{transition:none}}
+@media (prefers-reduced-motion:reduce){.dinslist{animation:none}.dpill svg{transition:none}.dinsbtn.attn .dpill{animation:none}}
 
 /* ── 화면 움직임 — 모두 0.3초 안쪽, transform·opacity 만 쓴다. 움직임 줄이기·인쇄에서는 꺼진다. 계산서 그림(캔버스) 자체는 건드리지 않는다 ── */
 :where(button,.chip,.tglist>*,.tiers>*,.seg2>*,.hrw){transition:transform .12s ease-out}
