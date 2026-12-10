@@ -1124,7 +1124,7 @@ html[data-theme="dark"] .hmgr{background:rgba(49,130,246,.2);color:#8EBBFF}
 .docpanel .dact{display:flex;flex-wrap:wrap}
 .docpanel .dact .btn{flex:1 1 0;min-width:max-content}
 .docpanel .dact .btn:first-child{flex:1.7 1 0;min-width:0}
-.docpanel .dact .btn small{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+html .docpanel .dact .btn.dsend2 small{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 
 /* 홈 날씨·기상특보 카드 — 특보가 떠 있을 때 카드를 꽉 채워 한눈에 띄게(경보=빨강, 주의보=주황). 특보 없을 때는 그대로 */
 html[data-view="home"]:not(#x) .hwx.warn{background:#D93025;box-shadow:0 8px 20px rgba(217,48,37,.32)}
