@@ -456,7 +456,7 @@
     loadSig().then(() => {
       closeSign(); sync(); status(); paint();
       A.toast('서명을 받았습니다. 서류함에도 저장했어요');
-      setTimeout(openRec, 350);   // 서명이 끝나면 바로 구난 기록 화면을 새로 연다
+      if (!(window.TowBox && TowBox.editing && TowBox.editing('consent'))) setTimeout(openRec, 350);   // 서명이 끝나면 바로 구난 기록 화면을 새로 연다(저장한 서류를 고쳐 다시 서명한 때는 열지 않는다)
       if (window.TowBox) U.fonts().then(() => { const oc = document.createElement('canvas'); draw(oc); TowBox.saveConsent(oc); });
     });
   }

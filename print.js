@@ -595,7 +595,7 @@
       const M = model(), sur = M.r.lines.filter(l => l.kind === 'surcharge').map(l => l.label).filter(Boolean);
       const top = [String(P.carNo || '').trim() || '차량번호 미입력', M.r.mode === 'tow' && M.km ? M.km + 'km' : '회차'].join(' · ');
       el.innerHTML = '<span><b></b><small></small></span><strong></strong>';
-      $('b', el).textContent = top; $('small', el).textContent = [window.TowBox && TowBox.editing && TowBox.editing() ? '수정 중' : '', M.tierName, ...sur].filter(Boolean).join(' · ');
+      $('b', el).textContent = top; $('small', el).textContent = [window.TowBox && TowBox.editing && TowBox.editing('bill') ? '수정 중' : '', M.tierName, ...sur].filter(Boolean).join(' · ');
       $('strong', el).textContent = num(M.r.total) + '원';
       if (lastTot !== null && lastTot !== M.r.total) replayPv('flash');   // 합계가 바뀌면 미리보기 틀에 옅은 하이라이트
       lastTot = M.r.total;
@@ -842,7 +842,7 @@
     if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
-  window.TowDoc = { open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { INS, open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();
