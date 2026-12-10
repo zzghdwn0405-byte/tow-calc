@@ -44,6 +44,7 @@
     if (w.length) {
       card.classList.add('warn'); if (!w.some(x => x.level === '경보')) card.classList.add('adv');
       t.textContent = '⚠ ' + w.map(x => x.kind + x.level).join(' · ');
+      if (w.some(x => x.level === '경보' && ELIG[x.kind])) { const p = document.createElement('span'); p.className = 'hwpill'; p.textContent = '할증 30% 대상'; t.appendChild(p); }
     } else t.textContent = '발효 중인 특보 없음' + (d.now && d.now.temp != null ? ' · ' + nowLine(d.now) : '');
     s.textContent = (old ? '오래된 자료 · ' : '') + line;
   }
