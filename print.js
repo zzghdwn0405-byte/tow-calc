@@ -651,7 +651,7 @@
       <footer class="dact"><button type="button" class="btn dsend2" id="docShare">스캔본 보내기<small>카톡·문자로 담당자 전송</small></button><button type="button" class="btn ghost" id="docSave">저장하기</button><button type="button" class="btn ghost" id="docPrint">인쇄</button></footer>`;
     document.body.appendChild(panel);
     const pa = document.createElement('div');
-    pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt="">';
+    pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt=""><img id="printImgR" alt="">';
     document.body.appendChild(pa);
     cv = $('#docCv');
 
@@ -885,10 +885,23 @@
     let st = document.getElementById('pgStyle');
     if (!st) { st = document.createElement('style'); st.id = 'pgStyle'; document.head.appendChild(st); }
     st.textContent = a4 ? '@media print{@page{size:A4 landscape;margin:0}}' : '';
-    const img = $('#printImg'), url = URL.createObjectURL(blob);
-    img.onload = () => { setTimeout(() => window.print(), 50); };
-    window.addEventListener('afterprint', () => URL.revokeObjectURL(url), { once: true });
+    /* A4 는 가로 그림이라, 안드로이드 인쇄 화면이 세로 용지로 뜨면 작게 줄어든다 — 90도 돌린 그림도 같이 두고 세로 용지일 때만 그걸 보여 준다(calc.css) */
+    const pa = $('#printArea'), img = $('#printImg'), imgR = $('#printImgR'), url = URL.createObjectURL(blob);
+    let urlR = '';
+    if (a4) {
+      const rc = document.createElement('canvas'); rc.width = src.height; rc.height = src.width;
+      const rx = rc.getContext('2d'); rx.fillStyle = '#fff'; rx.fillRect(0, 0, rc.width, rc.height);
+      rx.translate(rc.width, 0); rx.rotate(Math.PI / 2); rx.drawImage(src, 0, 0);
+      urlR = URL.createObjectURL(await toBlob(rc, 'image/jpeg', 0.92));
+    }
+    pa.toggleAttribute('data-rot', a4);
+    let n = a4 ? 2 : 1;
+    const one = () => { if (--n === 0) setTimeout(() => window.print(), 50); };
+    img.onload = one; imgR.onload = one;
+    window.addEventListener('afterprint', () => { URL.revokeObjectURL(url); if (urlR) URL.revokeObjectURL(urlR); }, { once: true });
+    imgR.removeAttribute('src');
     img.src = url;
+    if (a4) imgR.src = urlR;
     if (a4 && /Android/i.test(navigator.userAgent)) A.toast('인쇄 화면에서 방향을 「가로」로 바꿔 주세요');   // 안드로이드 인쇄 화면은 종이 방향을 앱이 정할 수 없다
     stat('print');
     if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
