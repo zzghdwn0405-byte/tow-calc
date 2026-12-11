@@ -115,13 +115,13 @@
     L1(1, '구 분');
     ROLES.forEach((rl, k) => { const x = col[1] + 36 + k * 215; circ(x, mid(1), C.role === rl && !!C.custName); tx(rl, x + 24, mid(1), { size: 33, w: 600, color: '#111' }); });
     L2(1, '성 명'); V2(1, C.custName);
-    L1(2, '연 락 처'); V1(2, P.phone, X1);
+    L1(2, '연 락 처'); V1(2, U.fmtTel(P.phone), X1);
     L1(3, '출 발 지'); V1(3, P.from, X1);
     L1(4, '경 유 지'); V1(4, P.via, X1);
     L1(5, '최종 목적지'); V1(5, P.to, X1);
     L1(6, '견인거리'); V1(6, L.km > 0 ? L.km + ' km' : ''); L2(6, '견인차 번호'); V2(6, P.towCarNo);
     L1(7, '운송종사자'); V1(7, P.worker); L2(7, '운송사업자'); V2(7, P.sName);
-    L1(8, '사업자번호'); V1(8, P.sReg); L2(8, '연 락 처'); V2(8, P.sTel);
+    L1(8, '사업자번호'); V1(8, U.showReg(P.sReg)); L2(8, '연 락 처'); V2(8, U.fmtTel(P.sTel));
 
     /* 총 운임·요금 */
     const nl = Math.max(L.lines.length, 1);

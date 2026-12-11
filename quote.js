@@ -119,7 +119,7 @@
     info.push(['작업', r.mode === 'tow' ? '견인' + (A.km() ? ' · ' + A.km() + 'km' : '') : '회차 (하체작업 후 견인 안 함)']);
     return {
       name: String(P.sName || '').trim() || '견인 요금',
-      tel: String(P.sTel || '').trim(),
+      tel: U.fmtTel(String(P.sTel || '').trim()),
       date: dateText(P.date || U.today()),
       info, lines: r.lines, total: r.total, manual: !!r.manual, wxNote: r.wxNote || ''
     };

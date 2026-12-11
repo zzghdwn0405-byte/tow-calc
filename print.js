@@ -184,7 +184,7 @@
     // 피견인 차량
     card(X0, y, cw2, cardH, '피견인 차량');
     {
-      const rows = [['차량번호', P_.carNo], ['차명', P_.carName], ['연락처', P_.phone], ['견인일', dateTxt]], rh = (cardH - 64) / rows.length;
+      const rows = [['차량번호', P_.carNo], ['차명', P_.carName], ['연락처', fmtTel(P_.phone)], ['견인일', dateTxt]], rh = (cardH - 64) / rows.length;
       rows.forEach((r, k) => { const ry = y + 64 + rh * k; fld(X0 + 24, ry, cw2 - 48, rh, 130, r[0], r[1]); if (k < rows.length - 1) hl(X0 + 18, X0 + cw2 - 18, ry + rh, HAIR, 2); });
     }
     // 공급자
@@ -193,8 +193,8 @@
       card(sx, y, cw2, cardH, '공급자');
       const rows = [
         [['상호', P_.sName, 110, 1]],
-        [['사업자번호', P_.sReg, 150, .6], ['대표', P_.sRep, 80, .4]],
-        [['연락처', P_.sTel, 110, 1]],
+        [['사업자번호', showReg(P_.sReg), 150, .6], ['대표', P_.sRep, 80, .4]],
+        [['연락처', fmtTel(P_.sTel), 110, 1]],
         [['업태', P_.sBiz, 90, .5], ['종목', P_.sItem, 90, .5]],
         [['사업장', P_.sAddr, 110, 1]]
       ];
@@ -453,7 +453,7 @@
     notes.push(r.manual ? '「수정」 표시 항목은 요금표 기준 산출액을 현장 협의·증빙에 따라 조정한 금액입니다.' : '위 금액은 요금표 기준으로 자동 산출한 금액이며 별도 협의로 조정하지 않았습니다.');
     notes.push('견인·구난 요금은 차량 구분과 작업 내용(하체작업·안전조치·장비 사용 등)에 따라 정해지며, 실비(통행료·도선료 등)는 증빙 기준입니다.');
     notes.forEach(n => wrapLines('※ ' + n, X1 - X0 - 20, 27, 400).forEach((t, k) => { txt(t, X0 + 10, y + 16, 27, 400, '#333'); y += 38; }));
-    const who = [P.sName, P.sTel].map(v => String(v || '').trim()).filter(Boolean).join(' · ');
+    const who = [P.sName, fmtTel(P.sTel)].map(v => String(v || '').trim()).filter(Boolean).join(' · ');
     if (who) { y += 10; txt('문의 : ' + who, X0 + 10, y + 16, 30, 700, '#222'); y += 40; }
     y += 24;
 
@@ -752,6 +752,17 @@
     $('#docInsIn', panel).hidden = !own;
   }
   const fmtReg = raw => { const d = String(raw || '').replace(/\D/g, '').slice(0, 10), t = d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; return /-$/.test(raw) && (d.length === 3 || d.length === 5) ? t + '-' : t; };   // 사업자번호: 숫자만 쳐도 하이픈이 알아서 들어가고, 하이픈을 직접 쳐도 남는다
+  /* 전화번호: 숫자만 적어 둔 것(01012345678 등)은 인쇄할 때 하이픈을 넣어 보여 준다. 이미 하이픈·공백이 있거나 모양을 모르면 그대로 둔다 */
+  const fmtTel = raw => {
+    const s = String(raw == null ? '' : raw).trim(); if (!/^\d+$/.test(s)) return String(raw == null ? '' : raw);
+    const n = s.length, cut = (...a) => { let i = 0; return a.map(k => { const p = s.slice(i, i + k); i += k; return p; }).join('-'); };
+    if (/^01[016789]/.test(s)) return n === 11 ? cut(3, 4, 4) : n === 10 ? cut(3, 3, 4) : s;
+    if (/^02/.test(s)) return n === 9 ? cut(2, 3, 4) : n === 10 ? cut(2, 4, 4) : s;
+    if (/^0[3-6]\d/.test(s)) return n === 10 ? cut(3, 3, 4) : n === 11 ? cut(3, 4, 4) : s;
+    if (/^1[5-9]\d\d/.test(s) && n === 8) return cut(4, 4);
+    return s;
+  };
+  const showReg = raw => /^\d{10}$/.test(String(raw || '').trim()) ? fmtReg(String(raw).trim()) : String(raw == null ? '' : raw);
   /* ── 나갈 때 저장 여부 묻기 — 연 뒤로 입력 칸을 고쳤으면(열 때 상태와 다르면) 「저장 / 저장 안 하고 나가기 / 계속 작성」을 묻는다 ── */
   let openSnap = '', leaving = false, ld = null;
   const snapP = () => { try { return JSON.stringify(P); } catch (e) { return ''; } };
@@ -883,7 +894,7 @@
     if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
-  window.TowDoc = { INS, open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { INS, open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { fmtTel, showReg, pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();
