@@ -1,6 +1,29 @@
 /* 견인비 계산기 — 화면. 계산은 fee.js(TowFee)가 한다. */
+/* 큰 창(삼성 덱스·PC)에서는 폰과 같은 폭(430)의 틀 안에 앱을 통째로 담아 폰에서 쓰던 화면 비율 그대로 보여 준다.
+   틀 안은 따로 열린 화면(iframe)이라 폰 폭 그대로 동작한다. 창이 900보다 좁아지면(폰·폴드) 틀 없이 그대로 쓴다.
+   주소 뒤에 ?nf=1 을 붙이면 틀 없이 본다(점검용). */
+(function () {
+  try {
+    if (window.top !== window.self || /[?&]nf=1/.test(location.search)) return;
+    var W = 900, wide = function () { return window.innerWidth >= W; }, tm = 0;
+    var later = function (want) { clearTimeout(tm); tm = setTimeout(function () { if (wide() === want) location.reload(); }, 500); };   // 창 크기가 기준을 넘나들면 다시 연다
+    if (!wide()) { window.addEventListener('resize', function () { if (wide()) later(true); }); return; }
+    window.__tcFramed = true; window.stop();   // 뒤에 올 화면 코드는 틀 안에서 돌린다
+    document.body.innerHTML = '';
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.style.background = dark ? '#000' : '#D9DEE3';
+    document.body.style.cssText = 'margin:0;padding:0;overflow:hidden;background:transparent';
+    var f = document.createElement('iframe');
+    f.src = location.href; f.title = '견인비 계산기';
+    f.setAttribute('allow', 'geolocation; camera; microphone; clipboard-read; clipboard-write; web-share; fullscreen');
+    f.style.cssText = 'display:block;width:430px;max-width:100%;height:100vh;height:100dvh;border:0;margin:0 auto;background:' + (dark ? '#0B0F14' : '#F2F4F6');
+    document.body.appendChild(f);
+    window.addEventListener('resize', function () { if (!wide()) later(false); });
+  } catch (e) {}
+})();
 (function () {
   'use strict';
+  if (window.__tcFramed) return;   // 큰 창 바깥 쪽 — 앱은 안쪽 틀에서 돈다
   const F = window.TowFee;
   const APP_VERSION = 'v12';   // sw.js 캐시 이름(tow-calc-vN)·index.html 의 app-ver 와 항상 같이 올린다
   /* 옛 화면 자동 해제 — 첫 화면(index.html)만 옛 캐시에 묶여 새 코드와 안 맞으면(app-ver 가 다르면) 이 앱의 저장된 캐시와 서비스워커를
