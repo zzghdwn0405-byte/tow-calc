@@ -7,7 +7,35 @@
   const num = n => Number(n).toLocaleString('ko-KR');
   let cur = 'home';
 
+  /* 계산 화면에서 나갈 때 — 들어온 뒤 바꾼 것이 있으면 저장하고 나갈지 묻는다(입력은 바로바로 저장되므로 「저장 안 하고 나가기」는 들어올 때 상태로 되돌린다) */
+  let calcSnap = '', calcLeaving = false, cd = null;
+  const calcNow = () => { try { return JSON.stringify(A.state); } catch (e) { return ''; } };
+  const calcDirty = () => cur === 'calc' && !calcLeaving && calcSnap !== '' && calcNow() !== calcSnap;
+  function closeCalcAsk() { if (cd) { cd.hidden = true; document.documentElement.classList.remove('hx-open'); } }
+  function leaveCalc() { closeCalcAsk(); calcLeaving = true; go('home'); }
+  function askCalcLeave() {
+    if (!cd) {
+      cd = document.createElement('div');
+      cd.className = 'hxd'; cd.hidden = true;
+      cd.setAttribute('role', 'alertdialog'); cd.setAttribute('aria-modal', 'true'); cd.setAttribute('aria-labelledby', 'cdT'); cd.setAttribute('aria-describedby', 'cdS');
+      cd.innerHTML = '<div class="hxd-card"><p id="cdT">저장하고 나갈까요?</p><p id="cdS" class="hxd-sub">계산 화면에서 바꾼 내용이 있습니다</p><div class="hxd-col"><button type="button" data-l="save" class="pri">저장하고 나가기</button><button type="button" data-l="drop">저장하지 않고 나가기</button><button type="button" data-l="stay">취소하기</button></div></div>';
+      document.body.appendChild(cd);
+      cd.addEventListener('click', e => {
+        const b = e.target.closest('[data-l]'); if (!b) { if (e.target === cd) closeCalcAsk(); return; }
+        const k = b.dataset.l;
+        if (k === 'stay') { closeCalcAsk(); return; }
+        if (k === 'drop') { try { A.load(JSON.parse(calcSnap)); } catch (er) {} }
+        leaveCalc();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && cd && !cd.hidden) closeCalcAsk(); });
+    }
+    cd.hidden = false; document.documentElement.classList.add('hx-open');
+    const f = cd.querySelector('[data-l="save"]'); if (f) f.focus();
+  }
+
   function show(v) {
+    if (v === 'calc' && cur !== 'calc') { calcSnap = calcNow(); calcLeaving = false; }
+    if (v !== 'calc') { calcLeaving = false; closeCalcAsk(); }
     cur = v;
     $('#home').hidden = v !== 'home';
     if (v !== 'home') closeGear();
@@ -158,7 +186,7 @@
 
   function bind() {
     $('#hCalc').addEventListener('click', () => go('calc'));
-    $('#homeBtn').addEventListener('click', () => go('home'));
+    $('#homeBtn').addEventListener('click', () => { if (calcDirty()) askCalcLeave(); else go('home'); });
     $('#hCs').addEventListener('click', () => { if (window.TowConsent) TowConsent.open(); });
     $('#hRec').addEventListener('click', () => { if (window.TowRec) TowRec.open(); });
     $('#hDoc').addEventListener('click', () => { if (D) D.open(); });
@@ -188,9 +216,10 @@
       if (s.tcRoot) { onRoot(); return; }
       if (s.doc || s.cs || s.rc || s.bx || s.ct || s.su || s.qs || s.tx || s.bd || s.mn) return;   // 서류 화면은 각자 닫는다
       const v = s.v === 'calc' ? 'calc' : 'home';
+      if (v === 'home' && calcDirty()) { try { history.pushState({ v: 'calc' }, ''); } catch (e) {} askCalcLeave(); return; }   // 폰 뒤로 가기 — 계산 화면에 남겨 두고 묻는다
       if (v !== cur) show(v);
     });
-    document.addEventListener('tc:box', () => { if (cur === 'home') renderHome(); });
+    document.addEventListener('tc:box', () => { if (cur === 'home') renderHome(); else if (cur === 'calc') calcSnap = calcNow(); });   // 서류함에 저장했으면 저장된 상태로 본다
   }
 
   /* 삼성 인터넷으로 열었을 때만 홈 위에 한 번 알려 준다 (연락처 가져오기 등 일부 기능이 안 될 수 있다). 크롬이나 설치한 앱에서는 보이지 않는다. */
@@ -229,7 +258,11 @@
     if (xd && !xd.hidden) return;
     if (gear && !gear.hidden) { topPush(); closeGear(); return; }            // 설정 시트가 열려 있으면 시트만 닫는다
     if (document.querySelector('.docpanel:not([hidden])') || document.documentElement.classList.contains('wn-open')) { topPush(); return; }
-    if (cur !== 'home') { topPush(); show('home'); return; }
+    if (cur !== 'home') {
+      topPush();
+      if (calcDirty()) { try { history.pushState({ v: 'calc' }, ''); } catch (e) {} askCalcLeave(); return; }
+      show('home'); return;
+    }
     openExit();
   }
   /* 받침 기록은 손가락으로 화면을 한 번 누른 뒤에 깐다 — 크롬은 화면을 만지기 전에 쌓은 기록을 뒤로 가기에서 건너뛰어 버린다 */
