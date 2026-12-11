@@ -45,7 +45,7 @@
       <header class="dtop"><button type="button" class="tbtn sq" id="suClose" aria-label="닫기">${closeSvg}</button><h2 id="suT">회사 정보</h2></header>
       <div class="dbody"><div class="dform">
         <p class="dnote" id="suNote">표준계산서 「공급자」 칸에 들어가는 우리 회사 정보예요. 한 번 적어 두면 이 폰에 저장돼서 다음부터 그대로 나와요. 안 적은 칸은 인쇄 후 손으로 쓰면 돼요.</p>
-        <div class="dg open sufields"><div class="dfs">${FIELDS.map(f => `<label class="fld" for="su_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="su_${f[0]}" data-k="${f[0]}" type="${f[2]}"${f[2] === 'tel' ? ' inputmode="tel"' : ''} placeholder="${esc(f[3])}" autocomplete="off"></span></label>`).join('')}</div></div>
+        <div class="dg open sufields"><div class="dfs">${FIELDS.map(f => `<label class="fld" for="su_${f[0]}"><span class="fl">${f[1]}</span><span class="fi"><input id="su_${f[0]}" data-k="${f[0]}" type="${f[2]}"${f[2] === 'tel' ? ' inputmode="tel"' : f[0] === 'sReg' ? ' inputmode="numeric" maxlength="12"' : ''} placeholder="${esc(f[3])}" autocomplete="off"></span></label>`).join('')}</div></div>
         <div class="dg open" id="suTax"><div class="dfs"><div class="fld"><span class="fl">과세 유형 (세무 자료 저장에 써요)</span><div class="pick" id="suType" role="group" aria-label="과세 유형"><button type="button" data-v="general" aria-pressed="true">일반과세자</button><button type="button" data-v="simple" aria-pressed="false">간이과세자</button></div></div>
           <p class="hint">잘 모르면 일반과세자로 두세요. 사업자등록증에 적혀 있어요.</p></div></div>
         <div class="dg open" id="suKey" hidden><div class="dfs">
@@ -60,6 +60,12 @@
       </div></div>
       <footer class="dact two" id="suAct"><button type="button" class="btn ghost" id="suLater">나중에</button><button type="button" class="btn" id="suSave">저장</button></footer>`;
     document.body.appendChild(su);
+    $('#su_sReg', su).addEventListener('input', e => {   // 사업자번호: 숫자만 쳐도 하이픈이 알아서 들어가고, 하이픈을 직접 쳐도 남는다
+      const raw = e.target.value, d = raw.replace(/\D/g, '').slice(0, 10);
+      let v = d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d;
+      if (/-$/.test(raw) && (d.length === 3 || d.length === 5)) v += '-';
+      if (raw !== v) e.target.value = v;
+    });
     $('#suClose', su).addEventListener('click', () => closeSu(true));
     $('#suLater', su).addEventListener('click', () => closeSu(true));
     $('#suSave', su).addEventListener('click', save);

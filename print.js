@@ -619,7 +619,7 @@
     if (f.type === 'sel') return `<div class="fld"><span class="fl">${f.label}</span><div class="pick" data-sel="${f.k}">${f.opt.map(o => `<button type="button" data-v="${o}" aria-pressed="false">${o}</button>`).join('')}</div></div>`;
     if (f.type === 'chk') return `<div class="fld"><span class="fl">${f.label}</span><div class="pick" data-chk="${f.k}">${f.opt.map(o => `<button type="button" data-v="${o}" aria-pressed="false">${o}</button>`).join('')}</div></div>`;
     const t = f.type === 'date' ? 'date' : f.type === 'dt' ? 'datetime-local' : f.type === 'tel' ? 'tel' : 'text';
-    const im = f.type === 'dec' ? ' inputmode="decimal"' : '';
+    const im = f.type === 'dec' ? ' inputmode="decimal"' : f.k === 'sReg' ? ' inputmode="numeric" maxlength="12"' : '';
     const unit = f.type === 'dec' ? `<u>${f.opt}</u>` : '';
     const ph = f.type !== 'dec' && f.opt ? ` placeholder="${f.opt}"` : '';
     const geo = window.TowGeo ? window.TowGeo.chips(f.k, id) : '';
@@ -656,7 +656,7 @@
     cv = $('#docCv');
 
     $$('[data-f]', panel).forEach(inp => {
-      inp.addEventListener('input', () => { P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') setInsVal(inp.value.trim() || '기타 (직접 입력)', !!inp.value.trim()); save(); repaint(); });
+      inp.addEventListener('input', () => { if (inp.dataset.f === 'sReg') { const v = fmtReg(inp.value); if (inp.value !== v) inp.value = v; } P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') setInsVal(inp.value.trim() || '기타 (직접 입력)', !!inp.value.trim()); save(); repaint(); });
     });
     panel.addEventListener('click', e => {
       if (e.target.closest('#docInsBtn')) { $('#docInsBtn', panel).classList.remove('attn'); const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); return; }
@@ -751,6 +751,7 @@
     setInsVal(P.insurer || (own ? '기타 (직접 입력)' : '선택하기'), !!P.insurer);
     $('#docInsIn', panel).hidden = !own;
   }
+  const fmtReg = raw => { const d = String(raw || '').replace(/\D/g, '').slice(0, 10), t = d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; return /-$/.test(raw) && (d.length === 3 || d.length === 5) ? t + '-' : t; };   // 사업자번호: 숫자만 쳐도 하이픈이 알아서 들어가고, 하이픈을 직접 쳐도 남는다
   /* ── 나갈 때 저장 여부 묻기 — 연 뒤로 입력 칸을 고쳤으면(열 때 상태와 다르면) 「저장 / 저장 안 하고 나가기 / 계속 작성」을 묻는다 ── */
   let openSnap = '', leaving = false, ld = null;
   const snapP = () => { try { return JSON.stringify(P); } catch (e) { return ''; } };

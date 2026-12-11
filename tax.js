@@ -253,7 +253,7 @@
   function onCp(e) {
     const el = e.target, k = el.dataset.k, f = el.dataset.f; if (!k || !f) return;
     let v = el.value;
-    if (f === 'reg') { v = fmtBiz(v); if (el.value !== v) el.value = v; }
+    if (f === 'reg') { const raw = v, nd = digits(raw).length; v = fmtBiz(raw); if (/-$/.test(raw) && (nd === 3 || nd === 5)) v += '-'; if (el.value !== v) el.value = v; }   // 하이픈을 직접 쳐도 그대로 남는다(자리 수가 맞을 때)
     const o = st.cp[k] || (st.cp[k] = {});
     o[f] = f === 'reg' ? v : v.trim();
     persist();
