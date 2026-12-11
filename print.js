@@ -884,7 +884,10 @@
     const blob = await toBlob(src, 'image/jpeg', 0.92);          // 큰 PNG 는 만드는 데 오래 걸려서 JPEG 로(인쇄 해상도엔 충분)
     let st = document.getElementById('pgStyle');
     if (!st) { st = document.createElement('style'); st.id = 'pgStyle'; document.head.appendChild(st); }
-    st.textContent = a4 ? '@media print{@page{size:A4 landscape;margin:0}}' : '';
+    /* 안드로이드는 @page 가로를 주면 가로 페이지를 세로 용지 위쪽에 줄여 넣는다 — 크기를 정하지 않고(auto) 인쇄 화면에서 고른 용지 방향을 그대로 따르게 한다.
+       세로 용지면 돌린 그림, 가로 용지면 원래 그림이 꽉 차게 나온다(calc.css). */
+    const android = /Android/i.test(navigator.userAgent);
+    st.textContent = a4 ? (android ? '@media print{@page{size:auto;margin:0}}' : '@media print{@page{size:A4 landscape;margin:0}}') : '';
     /* A4 는 가로 그림이라, 안드로이드 인쇄 화면이 세로 용지로 뜨면 작게 줄어든다 — 90도 돌린 그림도 같이 두고 세로 용지일 때만 그걸 보여 준다(calc.css) */
     const pa = $('#printArea'), img = $('#printImg'), imgR = $('#printImgR'), url = URL.createObjectURL(blob);
     let urlR = '';
@@ -902,7 +905,6 @@
     imgR.removeAttribute('src');
     img.src = url;
     if (a4) imgR.src = urlR;
-    if (a4 && /Android/i.test(navigator.userAgent)) A.toast('인쇄 화면에서 방향을 「가로」로 바꿔 주세요');   // 안드로이드 인쇄 화면은 종이 방향을 앱이 정할 수 없다
     stat('print');
     if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
