@@ -262,7 +262,7 @@
 
   /* ── 목록 화면 ── */
   let panel, view, filter = 'all', q = '', cur = null, curUrl = '', recs = [], phui = null;
-  const itemHtml = m => `<button type="button" class="bxit" data-id="${esc(m.id)}"><span class="bxtag ${m.type}">${m.type === 'consent' ? '동의서' : '계산서'}</span><span class="bxmain"><b>${esc(m.carNo || '차량번호 없음')}</b>${m.carName ? ' ' + esc(m.carName) : ''}<small>${stamp(m.ts)}${m.name ? ' · ' + esc(m.name) : ''}${m.insurer ? ' · ' + esc(m.insurer) : ''}</small></span><span class="bxamt">${num(m.total)}원${m.type === 'bill' ? `<small class="${m.paid ? 'paid' : 'unpaid'}">${m.paid ? '입금완료' : '미입금'}</small>` : ''}</span></button>`;
+  const itemHtml = m => `<div class="bxrow"><button type="button" class="bxit" data-id="${esc(m.id)}"><span class="bxtag ${m.type}">${m.type === 'consent' ? '동의서' : '계산서'}</span><span class="bxmain"><b>${esc(m.carNo || '차량번호 없음')}</b>${m.carName ? ' ' + esc(m.carName) : ''}<small>${stamp(m.ts)}${m.name ? ' · ' + esc(m.name) : ''}${m.insurer ? ' · ' + esc(m.insurer) : ''}</small></span><span class="bxamt">${num(m.total)}원${m.type === 'bill' ? `<small class="${m.paid ? 'paid' : 'unpaid'}">${m.paid ? '입금완료' : '미입금'}</small>` : ''}</span></button><button type="button" class="bxdel" data-del="${esc(m.id)}" aria-label="${esc((m.carNo || '차량번호 없음') + ' 서류 지우기')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg><b>지우기</b></button></div>`;
   let dFrom = '', dTo = '';
   const dayStart = s => (s ? new Date(s + 'T00:00:00').getTime() : 0), dayEnd = s => (s ? new Date(s + 'T23:59:59').getTime() : Infinity);
   const filtered = () => recs.filter(m => (filter === 'all' || (filter === 'unpaid' ? m.type === 'bill' && !m.paid : m.type === filter))
@@ -327,7 +327,18 @@
     $('#bxTo', panel).addEventListener('input', e => { dTo = e.target.value; paintList(); });
     $('#bxCsv', panel).addEventListener('click', exportCsv);
     $('#bxTax', panel).addEventListener('click', () => { if (window.TowTax) TowTax.open(); else A.toast('세무 자료 기능을 불러오지 못했어요. 앱을 다시 열어 주세요'); });
-    $('#bxList', panel).addEventListener('click', e => { const b = e.target.closest('.bxit'); if (b) openView(b.dataset.id); });
+    let dT = 0, dB = null;   // 목록에서 바로 지우기 — 한 번 누르면 「한 번 더」, 3초 안에 다시 누르면 지운다
+    const dReset = () => { clearTimeout(dT); dT = 0; if (dB) { dB.classList.remove('armed'); dB.querySelector('b').textContent = '지우기'; dB = null; } };
+    $('#bxList', panel).addEventListener('click', async e => {
+      const x = e.target.closest('.bxdel');
+      if (x) {
+        if (dB !== x) { dReset(); dB = x; x.classList.add('armed'); x.querySelector('b').textContent = '한 번 더'; dT = setTimeout(dReset, 3000); return; }
+        const id = x.dataset.del; dReset();
+        await del(id); await phDelDoc(id).catch(() => 0); await refresh(); A.toast('서류를 지웠습니다'); return;
+      }
+      dReset();
+      const b = e.target.closest('.bxit'); if (b) openView(b.dataset.id);
+    });
     arm($('#bxAll', panel), '서류함 전체 지우기', async () => { await clearAll(); await refresh(); A.toast('서류함을 비웠습니다'); });
 
     $('#bxvClose', view).addEventListener('click', closeView);

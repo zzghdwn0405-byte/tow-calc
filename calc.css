@@ -1154,3 +1154,17 @@ html[data-view="home"]:not(#x) .hwx.warn .hwbody{background:var(--h-card);color:
 .hxd-col button{min-height:52px;border:0;border-radius:14px;background:var(--h-bg,#F2F4F6);color:var(--h-ink,#191F28);font:inherit;font-size:16px;font-weight:700}
 .hxd-col button.pri{background:var(--h-blue,#3182F6);color:#fff}
 .hxd-col button:focus-visible{outline:3px solid var(--h-blue,#3182F6);outline-offset:2px}
+
+/* 서류함 목록 — 줄마다 바로 지우기 버튼 (한 번 누르면 「한 번 더」, 한 번 더 누르면 지움) */
+.bxrow{display:flex;gap:6px;align-items:stretch}
+.bxrow .bxit{flex:1 1 auto;width:auto;min-width:0}
+.bxdel{flex:none;display:grid;place-items:center;align-content:center;gap:2px;width:60px;min-height:72px;padding:6px 4px;border:0;border-radius:16px;background:var(--sheet);color:var(--ink2);box-shadow:var(--shadow);font:inherit}
+.bxdel svg{width:22px;height:22px}
+.bxdel b{font-size:11.5px;font-weight:800;letter-spacing:-.03em;white-space:nowrap}
+.bxdel:active{background:var(--wash)}
+.bxdel:focus-visible{outline:3px solid var(--hivis,#F9A825);outline-offset:2px}
+.bxdel.armed{width:72px;background:var(--hivis);color:var(--hivis-ink)}
+/* 글자를 크게 키운 폰 — 줄 안에서 금액이 아래 줄로 내려가게 해서 옆으로 넘치지 않게 */
+.bxrow .bxit{flex-wrap:wrap;row-gap:4px;overflow:hidden}
+.bxrow .bxamt{margin-left:auto}
+.bxrow .bxmain{flex:1 1 7em}
