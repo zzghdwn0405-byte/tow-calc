@@ -1,11 +1,11 @@
 /* 견인비 계산기 — 화면. 계산은 fee.js(TowFee)가 한다. */
-/* 큰 창(삼성 덱스·PC)에서는 폰과 같은 폭(430)의 틀 안에 앱을 통째로 담아 폰에서 쓰던 화면 비율 그대로 보여 준다.
-   틀 안은 따로 열린 화면(iframe)이라 폰 폭 그대로 동작한다. 창이 900보다 좁아지면(폰·폴드) 틀 없이 그대로 쓴다.
-   주소 뒤에 ?nf=1 을 붙이면 틀 없이 본다(점검용). */
+/* 큰 창(삼성 덱스·PC·외부 화면)에서는 폰과 같은 폭(430)의 틀 안에 앱을 통째로 담고, 틀을 창 크기에 맞춰 키워서 보여 준다.
+   틀 안은 따로 열린 화면(iframe)이라 폰 폭 그대로 동작한다. 세로로 긴 창은 폭이 꽉 차게, 가로로 넓은 창은 높이에 맞춰 가운데에 둔다.
+   창이 900보다 좁아지면(폰·폴드) 틀 없이 그대로 쓴다. 주소 뒤에 ?nf=1 을 붙이면 틀 없이 본다(점검용). */
 (function () {
   try {
     if (window.top !== window.self || /[?&]nf=1/.test(location.search)) return;
-    var W = 900, wide = function () { return window.innerWidth >= W; }, tm = 0;
+    var W = 900, FW = 430, MINH = 640, wide = function () { return window.innerWidth >= W; }, tm = 0;
     var later = function (want) { clearTimeout(tm); tm = setTimeout(function () { if (wide() === want) location.reload(); }, 500); };   // 창 크기가 기준을 넘나들면 다시 연다
     if (!wide()) { window.addEventListener('resize', function () { if (wide()) later(true); }); return; }
     window.__tcFramed = true; window.stop();   // 뒤에 올 화면 코드는 틀 안에서 돌린다
@@ -16,9 +16,17 @@
     var f = document.createElement('iframe');
     f.src = location.href; f.title = '견인비 계산기';
     f.setAttribute('allow', 'geolocation; camera; microphone; clipboard-read; clipboard-write; web-share; fullscreen');
-    f.style.cssText = 'display:block;width:430px;max-width:100%;height:100vh;height:100dvh;border:0;margin:0 auto;background:' + (dark ? '#0B0F14' : '#F2F4F6');
+    f.style.cssText = 'display:block;position:absolute;top:0;left:0;width:' + FW + 'px;border:0;margin:0;transform-origin:0 0;background:' + (dark ? '#0B0F14' : '#F2F4F6');
     document.body.appendChild(f);
-    window.addEventListener('resize', function () { if (!wide()) later(false); });
+    var fit = function () {
+      var w = window.innerWidth, h = window.innerHeight;
+      var k = Math.max(1, Math.min(w / FW, h / MINH));   // 폭이 꽉 차되, 틀 높이가 너무 낮아지지 않게
+      f.style.height = (h / k) + 'px';
+      f.style.transform = 'scale(' + k + ')';
+      f.style.left = Math.max(0, (w - FW * k) / 2) + 'px';
+    };
+    fit();
+    window.addEventListener('resize', function () { if (!wide()) later(false); else fit(); });
   } catch (e) {}
 })();
 (function () {
