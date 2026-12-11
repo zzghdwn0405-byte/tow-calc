@@ -116,7 +116,7 @@
     $('#extras').innerHTML = EXTRAS.map(e => toggleRow(e.k, e.label, e.sub,
       e.sub2 === 'hours' ? stepperHtml('craneHours', 1, '시간', '총 작업 시간 (기본 4시간 포함)')
         : e.sub2 === 'days' ? stepperHtml('storageDays', 1, '일', '보관 일수 (72시간 초과분, 24시간 = 1일)') : '')).join('') + multiHtml();
-    const row = s => toggleRow('s:' + s.id, s.label, s.desc);
+    const row = s => toggleRow('s:' + s.id, s.ui || s.label, s.uiDesc || s.desc);   // 화면에는 쉬운 이름(ui), 계산서·동의서 출력에는 고시 원문(label)
     $('#surs').innerHTML = F.SURCHARGES.filter(s => !s.hazard).map(row).join('')
       + `<details class="rare" id="rareSur"><summary>그 밖의 할증 <small>위험물·화약류·방사선</small><em id="rareCnt"></em></summary>${F.SURCHARGES.filter(s => s.hazard).map(row).join('')}</details>`;
     $$('#surs [data-price]').forEach(p => {

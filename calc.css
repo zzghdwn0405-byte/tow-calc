@@ -1148,3 +1148,9 @@ html[data-view="home"]:not(#x) .hwx.warn .hwbody{background:var(--h-card);color:
 .editins select,.editins input{flex:1 1 9em;min-width:0;min-height:44px;margin-left:auto;border:0;border-radius:999px;padding:0 14px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font-size:15px;font-weight:800}
 .editins input{flex-basis:100%;border-radius:12px;background:var(--h-bg,#F2F4F6);color:var(--h-ink,#191F28);font-weight:600}
 .editins input[hidden]{display:none}
+
+/* 계산서 화면을 나갈 때 묻는 창 — 버튼 3개를 세로로 */
+.hxd-col{display:flex;flex-direction:column;gap:8px}
+.hxd-col button{min-height:52px;border:0;border-radius:14px;background:var(--h-bg,#F2F4F6);color:var(--h-ink,#191F28);font:inherit;font-size:16px;font-weight:700}
+.hxd-col button.pri{background:var(--h-blue,#3182F6);color:#fff}
+.hxd-col button:focus-visible{outline:3px solid var(--h-blue,#3182F6);outline-offset:2px}

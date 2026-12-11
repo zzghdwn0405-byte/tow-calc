@@ -63,7 +63,7 @@
     { id: 'explo',   rate: 200, label: '화약류',              desc: '화약류를 적재한 상태인 경우만', hazard: true },
     { id: 'radio',   rate: 300, label: '방사선 물질',         desc: '방사선 물질을 적재한 상태인 경우만', hazard: true },
     { id: 'full12',  rate: 30,  label: '12톤 이상 화물차 만재', desc: '최대적재량의 30% 이상 적재(계량 증빙 시)', noWithHazard: true },
-    { id: 'highway', rate: 10,  label: '고속도로 본선구간 작업', desc: '고속도로 본선구간에서 작업한 경우' }
+    { id: 'highway', rate: 10,  label: '고속도로 본선구간 작업', desc: '고속도로 본선구간에서 작업한 경우', ui: '고속도로 작업', uiDesc: '고속도로 차로·갓길에서 작업한 경우 (휴게소·영업소 안은 제외)' }
   ];
 
   const round100 = x => Math.floor(x / 100 + 0.5) * 100;     // 10원 단위 4사5입 → 100원 단위

@@ -698,7 +698,11 @@
     $('#docSave', panel).addEventListener('click', e => { if (insGuard()) return; busy(e.currentTarget, '저장 중…', saveOnly); });
     $('#docPrint', panel).addEventListener('click', e => { if (insGuard()) return; busy(e.currentTarget, '준비 중…', doPrint); });
     panel.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-    window.addEventListener('popstate', () => { if (!panel.hidden) hide(); });
+    window.addEventListener('popstate', () => {
+      if (panel.hidden) return;
+      if (!leaving && dirty()) { try { history.pushState({ doc: 1 }, ''); } catch (e) {} askLeave(); return; }   // 폰 뒤로 가기로 나갈 때 — 고친 내용이 있으면 먼저 묻는다
+      hide();
+    });
     const clr = $('#docClear', panel); let armed = 0;
     clr.addEventListener('click', () => {
       if (!armed) {
@@ -747,6 +751,39 @@
     setInsVal(P.insurer || (own ? '기타 (직접 입력)' : '선택하기'), !!P.insurer);
     $('#docInsIn', panel).hidden = !own;
   }
+  /* ── 나갈 때 저장 여부 묻기 — 연 뒤로 입력 칸을 고쳤으면(열 때 상태와 다르면) 「저장 / 저장 안 하고 나가기 / 계속 작성」을 묻는다 ── */
+  let openSnap = '', leaving = false, ld = null;
+  const snapP = () => { try { return JSON.stringify(P); } catch (e) { return ''; } };
+  const dirty = () => !!openSnap && snapP() !== openSnap;
+  function closeAsk() { if (ld) { ld.hidden = true; document.documentElement.classList.remove('hx-open'); } }
+  function leaveNow() {
+    closeAsk(); leaving = true;
+    if (history.state && history.state.doc) history.back(); else hide();
+    setTimeout(() => { leaving = false; }, 500);
+  }
+  function askLeave() {
+    if (!ld) {
+      ld = document.createElement('div');
+      ld.className = 'hxd'; ld.hidden = true;
+      ld.setAttribute('role', 'alertdialog'); ld.setAttribute('aria-modal', 'true'); ld.setAttribute('aria-labelledby', 'ldT'); ld.setAttribute('aria-describedby', 'ldS');
+      ld.innerHTML = '<div class="hxd-card"><p id="ldT">저장하고 나갈까요?</p><p id="ldS" class="hxd-sub">고친 내용이 있습니다</p><div class="hxd-col"><button type="button" data-l="save" class="pri">서류함에 저장하고 나가기</button><button type="button" data-l="drop">저장 안 하고 나가기</button><button type="button" data-l="stay">계속 작성</button></div></div>';
+      document.body.appendChild(ld);
+      ld.addEventListener('click', async e => {
+        const b = e.target.closest('[data-l]'); if (!b) { if (e.target === ld) closeAsk(); return; }
+        const k = b.dataset.l;
+        if (k === 'stay') { closeAsk(); return; }
+        if (k === 'drop') {   // 이 화면에서 고친 칸을 열기 전 상태로 되돌리고 나간다
+          try { const o = JSON.parse(openSnap); Object.keys(P).forEach(x => { delete P[x]; }); Object.assign(P, o); } catch (er) {}
+          save(); if (panel) { sync(); repaint(); }
+          leaveNow(); return;
+        }
+        closeAsk(); await saveOnly();   // 저장에 성공하면 알아서 닫힌다. 저장할 내용이 없으면 안내만 하고 이 화면에 남는다
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && ld && !ld.hidden) closeAsk(); });
+    }
+    ld.hidden = false; document.documentElement.classList.add('hx-open');
+    const f = ld.querySelector('[data-l="save"]'); if (f) f.focus();
+  }
   function open() {
     if (!panel) build();
     if (!P.date) { P.date = today(); save(); }
@@ -759,10 +796,12 @@
     paint();
     if (!phui && window.TowBox && TowBox.photoUI) phui = TowBox.photoUI($('#docPho', panel), () => 'draft');
     if (phui) phui.render();
+    openSnap = snapP();
     $('#docClose', panel).focus();
   }
   function hide() { panel.hidden = true; document.documentElement.classList.remove('doc-open'); }
   function close() {
+    if (!leaving && dirty()) { askLeave(); return; }
     if (history.state && history.state.doc) history.back(); else hide();
   }
   /* 인쇄·PDF 에 쓸 계산서 그림 — 흑백을 골랐으면 파랑을 무채색으로 바꿔 새로 그린다(미리보기·스캔본은 컬러 그대로) */
@@ -782,7 +821,7 @@
           : await deliver(bill, name + '.png');
         if (r === 'saved') A.toast((ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다') + (whyNot ? ' — ' + whyNot : ''));
         if (r !== 'cancel') stat('share');
-        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); }
       } else {
         const bill = await billFor();
         let src = bill;
@@ -793,7 +832,7 @@
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
         if (r !== 'cancel') stat('pdf');
-        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); if (phui) phui.render(); }
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); }
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
@@ -806,6 +845,7 @@
     if (phui) phui.render();
     A.toast(ok ? '서류함에 저장했습니다' : '저장할 내용이 없어요. 차량번호나 금액을 먼저 넣어 주세요');
     if (!ok) return;
+    openSnap = snapP();   // 저장했으니 지금 상태가 기준 — 나갈 때 다시 묻지 않는다
     // 저장했으면 처음(홈) 화면으로 — 계산 화면에서 열었으면 서류 화면과 계산 화면을 함께 닫는다
     const fromCalc = window.TowNav && TowNav.view() === 'calc';
     if (fromCalc && history.state && history.state.doc) history.go(-2); else close();
@@ -839,7 +879,7 @@
     img.src = url;
     if (a4 && /Android/i.test(navigator.userAgent)) A.toast('인쇄 화면에서 방향을 「가로」로 바꿔 주세요');   // 안드로이드 인쇄 화면은 종이 방향을 앱이 정할 수 없다
     stat('print');
-    if (window.TowBox) TowBox.saveBill(cv);                      // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
+    if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
   window.TowDoc = { INS, open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
