@@ -83,6 +83,19 @@
     };
     t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
   }));
+  let lastId = '';   // 방금 서류함에 저장한 서류 번호 — 보낸 뒤 「발송함」 표시를 붙일 때 쓴다
+  async function markSent(id) {   // 공유창으로 실제 넘겼을 때(취소·파일 저장은 제외) 보낸 시각을 남긴다
+    if (!id) return false;
+    try {
+      const m = await run('readonly', s => s.get(id)); if (!m) return false;
+      m.sent = Date.now(); await put(m);
+      const i = recs.findIndex(x => x.id === id); if (i >= 0) recs[i] = m;
+      if (cur && cur.id === id) { cur.sent = m.sent; sentLine(); }
+      if (panel) paintList();
+      document.dispatchEvent(new CustomEvent('tc:box'));
+      return true;
+    } catch (e) { return false; }
+  }
   async function setPaid(id, paid) {
     const m = await run('readonly', s => s.get(id)); if (!m || m.type !== 'bill') return false;
     m.paid = !!paid; m.paidAt = paid ? Date.now() : 0;
@@ -155,6 +168,8 @@
       meta.blob = blob; meta.text = textOf(meta);
       const old = await run('readonly', s => s.get(meta.id));   // 같은 계산서를 다시 보내도 입금 상태는 그대로 둔다
       if (old && old.paid) { meta.paid = old.paid; meta.paidAt = old.paidAt; }
+      if (old && old.sent && old.text === meta.text) meta.sent = old.sent;   // 내용이 그대로면 「발송함」 표시 유지, 고쳤으면 지운다(다시 보내야 하니까)
+      lastId = meta.id;
       await put(meta);
       if (meta.type === 'bill' && !old) stat('save');   // 새 계산서가 서류함에 처음 저장될 때 한 번(같은 계산서를 다시 보내거나 고쳐 저장해도 늘지 않는다)
       if (meta.type === 'bill') await phMove('draft', meta.id).catch(() => 0);   // 계산서 화면에서 붙인 사진을 이 계산서로 옮긴다
@@ -262,7 +277,7 @@
 
   /* ── 목록 화면 ── */
   let panel, view, filter = 'all', q = '', cur = null, curUrl = '', recs = [], phui = null;
-  const itemHtml = m => `<div class="bxrow"><button type="button" class="bxit" data-id="${esc(m.id)}"><span class="bxtag ${m.type}">${m.type === 'consent' ? '동의서' : '계산서'}</span><span class="bxmain"><b>${esc(m.carNo || '차량번호 없음')}</b>${m.carName ? ' ' + esc(m.carName) : ''}<small>${stamp(m.ts)}${m.name ? ' · ' + esc(m.name) : ''}${m.insurer ? ' · ' + esc(m.insurer) : ''}</small></span><span class="bxamt">${num(m.total)}원${m.type === 'bill' ? `<small class="${m.paid ? 'paid' : 'unpaid'}">${m.paid ? '입금완료' : '미입금'}</small>` : ''}</span></button><button type="button" class="bxdel" data-del="${esc(m.id)}" aria-label="${esc((m.carNo || '차량번호 없음') + ' 서류 지우기')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg><b>지우기</b></button></div>`;
+  const itemHtml = m => `<div class="bxrow"><button type="button" class="bxit" data-id="${esc(m.id)}"><span class="bxtag ${m.type}">${m.type === 'consent' ? '동의서' : '계산서'}</span><span class="bxmain"><b>${esc(m.carNo || '차량번호 없음')}</b>${m.carName ? ' ' + esc(m.carName) : ''}<small>${stamp(m.ts)}${m.name ? ' · ' + esc(m.name) : ''}${m.insurer ? ' · ' + esc(m.insurer) : ''}</small></span><span class="bxamt">${num(m.total)}원${m.sent ? '<small class="sent">발송함</small>' : ''}${m.type === 'bill' ? `<small class="${m.paid ? 'paid' : 'unpaid'}">${m.paid ? '입금완료' : '미입금'}</small>` : ''}</span></button><button type="button" class="bxdel" data-del="${esc(m.id)}" aria-label="${esc((m.carNo || '차량번호 없음') + ' 서류 지우기')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></svg><b>지우기</b></button></div>`;
   let dFrom = '', dTo = '';
   const dayStart = s => (s ? new Date(s + 'T00:00:00').getTime() : 0), dayEnd = s => (s ? new Date(s + 'T23:59:59').getTime() : Infinity);
   const filtered = () => recs.filter(m => (filter === 'all' || (filter === 'unpaid' ? m.type === 'bill' && !m.paid : m.type === filter))
@@ -308,7 +323,7 @@
     view.innerHTML = `
       <header class="dtop"><button type="button" class="tbtn sq" id="bxvClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2 id="bxvT">서류</h2><button type="button" class="bxedit" id="bxEdit" hidden>수정</button></header>
       <div class="dbody"><div class="dpv"><div class="pvbox"><img id="bxImg" alt="저장된 서류" style="display:block;width:100%;height:auto;background:#fff"></div></div>
-        <div class="dform"><div class="bxins" id="bxIns" hidden><span class="eil">보험사</span><button type="button" id="bxInsBtn"><b id="bxInsVal"></b><i>바꾸기</i></button></div><p class="dnote" id="bxInfo"></p>
+        <div class="dform"><div class="bxins" id="bxIns" hidden><span class="eil">보험사</span><button type="button" id="bxInsBtn"><b id="bxInsVal"></b><i>바꾸기</i></button></div><p class="dnote" id="bxInfo"></p><p class="bxsent" id="bxSent" hidden></p>
           <div id="bxPho" hidden></div>
           <button type="button" class="btn bxbtn" id="bxPay" hidden>입금 처리</button>
           <button type="button" class="btn ghost bxbtn" id="bxTaxOne" hidden>이 계산서만 세무 자료로 <small>한 건만 골라서 엑셀·홈택스 양식으로</small></button>
@@ -395,13 +410,18 @@
     $('#bxImg', view).src = curUrl;
     $('#bxvT', view).textContent = KIND[m.type];
     $('#bxInfo', view).textContent = [stamp(m.ts), m.carNo, m.carName, m.name ? m.name + (m.role ? '(' + m.role + ')' : '') : '', '총 ' + num(m.total) + '원'].filter(Boolean).join(' · ');
-    payBtn();
+    sentLine(); payBtn();
     $('#bxPho', view).hidden = m.type !== 'bill'; if (m.type === 'bill') phui.render(); $('#bxEdit', view).hidden = false;
     $('#bxIns', view).hidden = m.type !== 'bill'; $('#bxInsVal', view).textContent = m.insurer || '선택하기';
     view.hidden = false;
     document.documentElement.classList.add('doc-open');
     try { history.pushState({ bx: 2 }, ''); } catch (e) {}
     $('.dbody', view).scrollTop = 0;
+  }
+  function sentLine() {
+    const e = $('#bxSent', view); if (!e) return;
+    if (!cur || !cur.sent) { e.hidden = true; e.textContent = ''; return; }
+    e.hidden = false; e.textContent = '발송: ' + stamp(cur.sent) + (cur.insurer ? ' · ' + cur.insurer : '');
   }
   function payBtn() {
     const pb = $('#bxPay', view); if (!cur) return;
@@ -433,6 +453,7 @@
           : await U.deliver(cur.blob, nameOf(cur) + '.png', title);
         if (r === 'saved') A.toast(ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다');
         if (r !== 'cancel') stat('share');
+        if (r === 'shared') await markSent(cur.id);
       } else {
         const bmp = await createImageBitmap(cur.blob);
         const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
@@ -442,6 +463,7 @@
         const r = await U.deliver(pdf, nameOf(cur) + '.pdf', title);
         if (r === 'saved') A.toast('PDF를 저장했습니다');
         if (r !== 'cancel') stat('pdf');
+        if (r === 'shared') await markSent(cur.id);
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
@@ -559,5 +581,5 @@
   function hideMg() { mg.hidden = true; mgEdit = null; if (noDoc()) document.documentElement.classList.remove('doc-open'); }
   function closeMg() { if (history.state && history.state.bx >= 3) history.back(); else hideMg(); }
 
-  window.TowBox = { setPaid, openMg, editEnd, editing: t => (t ? (editType === t ? editId : '') : editId), open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll, counts: phCounts, page: phPage }, count: async () => (await list()).length, KIND, itemHtml, stamp };
+  window.TowBox = { setPaid, markSent, lastId: () => lastId, consentId: () => { const C = window.TowConsent && TowConsent.state; return editId && editType === 'consent' ? editId : (C && C.sig && C.signedAt ? 'cs-' + C.signedAt : ''); }, openMg, editEnd, editing: t => (t ? (editType === t ? editId : '') : editId), open, openView, list, saveConsent, saveBill, photoUI, phName, photos: { count: phCount, delDoc: phDelDoc, all: phAll, counts: phCounts, page: phPage }, count: async () => (await list()).length, KIND, itemHtml, stamp };
 })();

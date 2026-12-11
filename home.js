@@ -38,7 +38,7 @@
   const md = ts => { const d = new Date(ts); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
   /* 최근 서류 한 줄 — 왼쪽에 차량번호·보험사·날짜, 오른쪽에 금액 */
   const recentRow = m => '<button type="button" class="hr2" data-id="' + esc(m.id) + '"><span class="hr2m"><b>' + esc(m.carNo || '차량번호 없음') + '</b><small>' +
-    [m.insurer || m.name, md(m.ts), m.type === 'consent' ? '구난동의서' : (m.paid ? '입금완료' : '미입금')].filter(Boolean).map(esc).join(' · ') +
+    [m.insurer || m.name, md(m.ts), m.type === 'consent' ? (m.sent ? '구난동의서 발송함' : '구난동의서') : (m.paid ? '입금완료' : (m.sent ? '발송함' : '미입금'))].filter(Boolean).map(esc).join(' · ') +
     '</small></span><span class="hr2a ' + (m.type === 'bill' && !m.paid ? 'un' : '') + '">' + num(m.total) + '원</span></button>';
 
   async function renderHome() {

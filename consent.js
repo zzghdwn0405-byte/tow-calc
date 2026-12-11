@@ -202,11 +202,13 @@
       if (kind === 'png') {
         const r = await U.deliver(await U.toBlob(cv, 'image/png'), name + '.png', '구난동의서');
         if (r === 'saved') A.toast('스캔본 이미지를 저장했습니다');
+        if (r === 'shared' && signed() && window.TowBox && TowBox.markSent) await TowBox.markSent(TowBox.consentId());
       } else {
         const jb = await U.toBlob(cv, 'image/jpeg', 0.92);
         const pdf = U.pdfFromJpeg(new Uint8Array(await jb.arrayBuffer()), cv.width, cv.height);
         const r = await U.deliver(pdf, name + '.pdf', '구난동의서');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
+        if (r === 'shared' && signed() && window.TowBox && TowBox.markSent) await TowBox.markSent(TowBox.consentId());
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }

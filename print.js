@@ -821,7 +821,7 @@
           : await deliver(bill, name + '.png');
         if (r === 'saved') A.toast((ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다') + (whyNot ? ' — ' + whyNot : ''));
         if (r !== 'cancel') stat('share');
-        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); }
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); if (r === 'shared') await TowBox.markSent(TowBox.lastId()); }
       } else {
         const bill = await billFor();
         let src = bill;
@@ -832,7 +832,7 @@
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
         if (r !== 'cancel') stat('pdf');
-        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); }
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); if (r === 'shared') await TowBox.markSent(TowBox.lastId()); }
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
