@@ -879,16 +879,17 @@
       ld = document.createElement('div');
       ld.className = 'hxd'; ld.hidden = true;
       ld.setAttribute('role', 'alertdialog'); ld.setAttribute('aria-modal', 'true'); ld.setAttribute('aria-labelledby', 'ldT'); ld.setAttribute('aria-describedby', 'ldS');
-      ld.innerHTML = '<div class="hxd-card"><p id="ldT">저장하고 나갈까요?</p><p id="ldS" class="hxd-sub">고친 내용이 있습니다</p><div class="hxd-col"><button type="button" data-l="save" class="pri">서류함에 저장하고 나가기</button><button type="button" data-l="drop">저장 안 하고 나가기</button><button type="button" data-l="stay">계속 작성</button></div></div>';
+      ld.innerHTML = '<div class="hxd-card"><p id="ldT">저장하고 나갈까요?</p><p id="ldS" class="hxd-sub">저장하면 서류함에 들어가고, 어느 쪽이든 다음 계산서는 처음부터 시작합니다</p><div class="hxd-col"><button type="button" data-l="save" class="pri">서류함에 저장하고 나가기</button><button type="button" data-l="drop">저장 안 하고 나가기</button><button type="button" data-l="stay">계속 작성</button></div></div>';
       document.body.appendChild(ld);
       ld.addEventListener('click', async e => {
         const b = e.target.closest('[data-l]'); if (!b) { if (e.target === ld) closeAsk(); return; }
         const k = b.dataset.l;
         if (k === 'stay') { closeAsk(); return; }
-        if (k === 'drop') {   // 이 화면에서 고친 칸을 열기 전 상태로 되돌리고 나간다
-          try { const o = JSON.parse(openSnap); Object.keys(P).forEach(x => { delete P[x]; }); Object.assign(P, o); } catch (er) {}
-          save(); if (panel) { sync(); repaint(); }
-          leaveNow(); return;
+        if (k === 'drop') {   // 저장하지 않고 나가기 — 이번 건을 비우고(공급자·견인차·작업자만 남김) 홈으로
+          newCase(); closeAsk(); leaving = true; setTimeout(() => { leaving = false; }, 500);
+          const fromCalc = window.TowNav && TowNav.view() === 'calc';
+          if (fromCalc && history.state && history.state.doc) history.go(-2); else if (history.state && history.state.doc) history.back(); else hide();
+          return;
         }
         closeAsk(); await saveOnly();   // 저장에 성공하면 알아서 닫힌다. 저장할 내용이 없으면 안내만 하고 이 화면에 남는다
       });
@@ -973,6 +974,18 @@
     if (fromCalc && history.state && history.state.doc) history.go(-2); else close();
   }
   /* 계산 화면의 「이미지로 보내기」에서 부른다 — 표준계산서 패널을 열지 않고 같은 양식 이미지를 만든다 */
+  /* 계산 화면에서 「저장하고 나가기」 — 계산서 화면을 열지 않고 같은 양식으로 서류함에 저장한 뒤 새 건으로 */
+  async function saveCase() {
+    if (!window.TowBox) { A.toast('서류함을 불러오지 못했어요. 앱을 다시 열어 주세요'); return false; }
+    if (!P.date) { P.date = today(); save(); }
+    await fonts();
+    const c = document.createElement('canvas'); draw(c);
+    let ok = false;
+    try { ok = await TowBox.saveBill(c); } catch (e) { ok = false; }
+    A.toast(ok ? '서류함에 저장했습니다' : '저장할 내용이 없어요. 차량번호나 금액을 먼저 넣어 주세요');
+    if (ok) newCase();
+    return ok;
+  }
   async function scan(share) {
     if (!P.date) { P.date = today(); save(); }
     await fonts();
@@ -1019,7 +1032,7 @@
     if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); savedCase = true; }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
-  window.TowDoc = { INS, open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { fmtTel, showReg, pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { INS, saveCase, newCase: () => newCase(), open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { fmtTel, showReg, pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();

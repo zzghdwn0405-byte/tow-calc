@@ -18,14 +18,15 @@
       cd = document.createElement('div');
       cd.className = 'hxd'; cd.hidden = true;
       cd.setAttribute('role', 'alertdialog'); cd.setAttribute('aria-modal', 'true'); cd.setAttribute('aria-labelledby', 'cdT'); cd.setAttribute('aria-describedby', 'cdS');
-      cd.innerHTML = '<div class="hxd-card"><p id="cdT">저장하고 나갈까요?</p><p id="cdS" class="hxd-sub">계산 화면에서 바꾼 내용이 있습니다</p><div class="hxd-col"><button type="button" data-l="save" class="pri">저장하고 나가기</button><button type="button" data-l="drop">저장하지 않고 나가기</button><button type="button" data-l="stay">취소하기</button></div></div>';
+      cd.innerHTML = '<div class="hxd-card"><p id="cdT">저장하고 나갈까요?</p><p id="cdS" class="hxd-sub">저장하면 서류함에 들어가고, 어느 쪽이든 다음 계산서는 처음부터 시작합니다</p><div class="hxd-col"><button type="button" data-l="save" class="pri">저장하고 나가기</button><button type="button" data-l="drop">저장하지 않고 나가기</button><button type="button" data-l="stay">취소하기</button></div></div>';
       document.body.appendChild(cd);
       cd.addEventListener('click', e => {
         const b = e.target.closest('[data-l]'); if (!b) { if (e.target === cd) closeCalcAsk(); return; }
         const k = b.dataset.l;
         if (k === 'stay') { closeCalcAsk(); return; }
-        if (k === 'drop') { try { A.load(JSON.parse(calcSnap)); } catch (er) {} }
-        leaveCalc();
+        if (k === 'drop') { if (D && D.newCase) D.newCase(); else A.reset(); leaveCalc(); return; }   // 저장하지 않고 나가기 — 이번 건을 비운다(공급자 칸은 남음)
+        closeCalcAsk();
+        Promise.resolve(D && D.saveCase ? D.saveCase() : false).then(ok => { if (ok) leaveCalc(); });   // 저장하고 나가기 — 서류함에 저장한 뒤 새 건으로
       });
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && cd && !cd.hidden) closeCalcAsk(); });
     }
@@ -72,7 +73,7 @@
   async function renderHome() {
     const r = A.result(), now = new Date();
     $('#hDate').textContent = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + DAY[now.getDay()] + '요일';
-    $('#hCalcT').textContent = r.total > 0 ? '계산 이어서 하기' : '견인비 계산하기';
+    $('#hCalcT').textContent = '견인비 계산하기';
     const sub = $('#hCalcSub');
     sub.hidden = !(r.total > 0);
     sub.textContent = r.total > 0 ? '지금 ' + num(r.total) + '원 (부가세 포함)' : '';
