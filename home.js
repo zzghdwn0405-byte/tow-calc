@@ -286,5 +286,5 @@
   mountBoard(); mountMgr(); mountMenus();
   bind();
   show('home');
-  window.TowNav = { go, view: () => cur, refresh: renderHome };
+  window.TowNav = { go, view: () => cur, refresh: renderHome, clean: () => { if (cur === 'calc') calcSnap = calcNow(); } };
 })();

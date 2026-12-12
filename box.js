@@ -192,7 +192,7 @@
       r.innerHTML = '<label class="eil" for="editInsSel">보험사</label><select id="editInsSel" aria-label="보험사"></select><input id="editInsIn" type="text" placeholder="보험사 이름 직접 입력" autocomplete="off" hidden>';
       f.insertBefore(r, f.firstChild);
       const sel = r.querySelector('select'), inp = r.querySelector('input');
-      const put = v => { D.P.insurer = v; D.save(); };
+      const put = v => { if (v !== D.P.insurer) D.P.insCov = ''; D.P.insurer = v; D.save(); };   // 보험사를 바꾸면 담보는 계산서 화면에서 다시 고른다
       sel.addEventListener('change', () => {
         if (sel.value === '__own') { inp.hidden = false; inp.focus(); put(inp.value.trim()); }
         else { inp.hidden = true; put(sel.value); }

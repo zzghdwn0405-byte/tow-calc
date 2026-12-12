@@ -18,7 +18,7 @@
       ['date', '견인일자', 'date'], ['carName', '차명', 'text', '예) 그랜저'], ['carNo', '차량번호', 'text', '예) 12가3456'],
       ['phone', '연락처', 'tel'], ['weight', '차량중량 (공차상태)', 'dec', 't']] },
     { id: 'g2', title: '견인 정보', f: [
-      ['insurer', '보험사', 'text'], ['claimNo', '접수번호', 'text'],
+      ['insurer', '보험사', 'text'], ['insCov', '담보', 'text'], ['claimNo', '접수번호', 'text'],
       ['towCarNo', '견인차 차량번호', 'text', '', true], ['worker', '작업자(운송종사자)명', 'text', '', true],
       ['from', '견인지', 'text'], ['via', '경유지', 'text'], ['to', '도착지', 'text'],
       ['startDT', '견인 시작 일시', 'dt'], ['endDT', '견인 도착 일시', 'dt']] },
@@ -34,7 +34,11 @@
       ['sTel', '연락처', 'tel', '', true], ['sEmail', '이메일 (세금계산서용)', 'text', '', true],
       ['bank', '입금 은행', 'text', '예) 카카오뱅크', true], ['account', '계좌번호', 'text', '', true], ['holder', '예금주', 'text', '', true]] }
   ];
-  const INS = ['현대해상', 'DB손해보험', '삼성화재', 'KB손해보험', '메리츠화재', '한화손해보험', '롯데손해보험', '흥국화재', '하나손해보험'];   // 보험사 고르기 칩 — 고른 이름이 계산서 왼쪽 위 「보험사 :」 자리에 들어간다
+  const INS_CO = ['현대해상', 'DB손해보험', '삼성화재', 'KB손해보험', '메리츠화재', '한화손해보험', '롯데손해보험', '흥국화재', 'AXA손해보험', '하나손해보험', '캐롯손해보험', '예별손해보험'];   // 자동차보험 손해보험사(예별손해보험 = 구 MG손보 계약을 넘겨받은 곳)
+  const INS_GJ = ['렌터카공제조합', '화물공제조합', '택시공제조합', '개인택시공제조합', '버스공제조합', '전세버스공제조합'];
+  const INS = INS_CO.concat(INS_GJ);   // 보험사 고르기 목록
+  const COV = ['자차', '대물'];   // 보험사를 고르면 묻는 담보 — 계산서 보험사 칸에 「현대해상 자차」처럼 같이 찍힌다
+  const insLine = Q => [String(Q.insurer || '').trim(), Q.insurer && COV.indexOf(Q.insCov) >= 0 ? Q.insCov : ''].filter(Boolean).join(' ');
   let insOwn = false;                                                                                        // 「직접 입력」을 눌러 둔 상태
   const ALL = GROUPS.flatMap(g => g.f.map(a => ({ k: a[0], label: a[1], type: a[2], opt: a[3], keep: !!a[4] })));
   const P = {};
@@ -161,7 +165,7 @@
     // 제목 바로 아래 한 줄 — 왼쪽 보험사 / 오른쪽 접수번호
     {
       const lw = tx('보험사 :', X0, y, { size: 30, w: 500, color: SUB });
-      if (P_.insurer) tx(P_.insurer, X0 + lw + 12, y, { size: 34, w: 700, maxW: 620 }); else hl(X0 + lw + 12, X0 + lw + 320, y + 18, LINE, 2);
+      if (P_.insurer) tx(insLine(P_), X0 + lw + 12, y, { size: 34, w: 700, maxW: 620 }); else hl(X0 + lw + 12, X0 + lw + 320, y + 18, LINE, 2);
       let vw;
       if (P_.claimNo) vw = tx(P_.claimNo, X1, y, { size: 34, w: 700, align: 'right', maxW: 560 }); else { vw = 308; hl(X1 - vw, X1, y + 18, LINE, 2); }
       tx('접수번호 :', X1 - vw - 12, y, { size: 30, w: 500, color: SUB, align: 'right' });
@@ -410,7 +414,7 @@
     const info = [];
     if (dt) info.push(['견인일자', dt]);
     if (car) info.push(['차량', car]);
-    if (P.insurer || P.claimNo) info.push(['보험사·접수번호', [P.insurer, P.claimNo].map(v => String(v || '').trim()).filter(Boolean).join(' · ')]);
+    if (P.insurer || P.claimNo) info.push(['보험사·접수번호', [insLine(P), P.claimNo].map(v => String(v || '').trim()).filter(Boolean).join(' · ')]);
     info.push(['피견인차 구분', (r.passenger ? '승용·12인승 이하 승합' : '화물·기타') + ' · ' + M.tierName + ' ' + F.TIERS[r.tier - 1].range]);
     info.push(['작업', r.mode === 'tow' ? '견인' + (M.km ? ' · ' + M.km + 'km' : '') : '회차 (하체작업 후 견인 안 함)']);
     let y = 305;
@@ -633,14 +637,14 @@
       <header class="dtop"><button type="button" class="tbtn sq" id="docClose" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button><h2>표준계산서</h2></header>
       <div class="dbody">
         <div class="dcard">
-          <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><span class="dpill"><b id="docInsVal">선택하기</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden>${INS.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">기타 (직접 입력)<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
+          <div class="dins"><button type="button" class="dinsbtn" id="docInsBtn" aria-expanded="false" aria-controls="docIns"><span class="fl">보험사</span><span class="dpill"><b id="docInsVal">선택하기</b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></button><div class="dinslist" id="docIns" role="listbox" aria-label="보험사" hidden><label class="dinsq"><input id="docInsQ" type="search" placeholder="보험사 이름 검색" autocomplete="off" aria-label="보험사 이름 검색"></label><p class="dinsg">손해보험사</p>${INS_CO.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n === '예별손해보험' ? n + ' <small>(구 MG손보)</small>' : n}<i>✓</i></button>`).join('')}<p class="dinsg">공제조합</p>${INS_GJ.map(n => `<button type="button" role="option" data-ins="${n}" aria-selected="false">${n}<i>✓</i></button>`).join('')}<button type="button" role="option" data-ins="" aria-selected="false">기타 (직접 입력)<i>✓</i></button></div><label class="fld" id="docInsIn" for="f_insurer" hidden><span class="fl">보험사 이름</span><span class="fi"><input id="f_insurer" data-f="insurer" type="text" placeholder="보험사 이름을 적어 주세요" autocomplete="off"></span></label></div>
           <div class="dsum" id="docSum" aria-live="polite"></div>
         </div>
         <p class="dwarn" id="docWarn" role="alert" hidden>금액을 직접 고친 항목이 있어요. 법정 기준 외 수정 금액은 보험사 협의 및 현장 사진 증빙이 필요합니다.</p>
         <div class="dpv"><div class="dtabs" id="docTabs" role="tablist" aria-label="미리보기"><button type="button" role="tab" data-view="bill" aria-selected="true">계산서</button><button type="button" role="tab" data-view="basis" aria-selected="false">산출 근거표</button></div><div class="pvbox" id="pvbox"><canvas id="docCv" aria-label="표준계산서 미리보기"></canvas></div><button type="button" class="zoom" id="docZoom">크게 보기</button></div>
         <div id="docPho" class="dpho"></div>
         <div class="dform">
-          ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.filter(a => a[0] !== 'insurer').map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
+          ${GROUPS.map(g => `<details class="dg" ${g.open ? 'open' : ''} data-g="${g.id}"><summary>${g.title}</summary>${g.id === 'g4' ? '<div class="dsup" id="docSup"></div>' : ''}${g.hint ? `<p class="hint">${g.hint}</p>` : ''}<div class="dfs">${g.f.filter(a => a[0] !== 'insurer' && a[0] !== 'insCov').map(a => fieldHtml({ k: a[0], label: a[1], type: a[2], opt: a[3] })).join('')}</div></details>`).join('')}
           <details class="dg" data-g="gp"><summary>인쇄 설정</summary><div class="dpaper"><span class="fl">용지</span><div class="pick" id="docPaper" role="group" aria-label="인쇄 용지"><button type="button" data-paper="a4" aria-pressed="true">A4 · 계산서 + 근거표</button><button type="button" data-paper="a5" aria-pressed="false">A5 · 계산서만</button></div>
           <span class="fl dcl">색상</span><div class="pick" id="docColor" role="group" aria-label="인쇄 색상"><button type="button" data-color="color" aria-pressed="true">컬러</button><button type="button" data-color="bw" aria-pressed="false">흑백</button></div><p class="hint">A4는 왼쪽에 계산서, 오른쪽에 항목별 산출 근거표가 나와요. 가운데 점선으로 자르면 A5 두 장이에요. 「흑백」은 파란색을 검정·회색으로 바꿔요. 용지·색상은 PDF와 인쇄에만 적용되고, 「스캔본 보내기」는 계산서만 컬러로 보내요.</p></div></details>
           <p class="dnote">계산한 금액이 양식 칸에 자동으로 들어가요. 「스캔본 보내기」는 이미지로 만들어 카톡 등으로 바로 보내고, 「저장하기」는 보내지 않고 내 서류함에만 보관해요. 비워 둔 칸은 인쇄한 뒤 손으로 적으면 돼요.</p>
@@ -654,19 +658,21 @@
     pa.id = 'printArea'; pa.innerHTML = '<img id="printImg" alt=""><img id="printImgR" alt="">';
     document.body.appendChild(pa);
     cv = $('#docCv');
+    supBind(); supPaint();
+    $('#docInsQ', panel).addEventListener('input', insFilter);
 
     $$('[data-f]', panel).forEach(inp => {
-      inp.addEventListener('input', () => { if (inp.dataset.f === 'sReg') { const v = fmtReg(inp.value); if (inp.value !== v) inp.value = v; } P[inp.dataset.f] = inp.value; if (inp.dataset.f === 'insurer') setInsVal(inp.value.trim() || '기타 (직접 입력)', !!inp.value.trim()); save(); repaint(); });
+      inp.addEventListener('input', () => { if (inp.dataset.f === 'sReg') { const v = fmtReg(inp.value); if (inp.value !== v) inp.value = v; } P[inp.dataset.f] = inp.value; if (SUPK.indexOf(inp.dataset.f) >= 0 && !supAdd && supEdit < 0) supPaint(); if (inp.dataset.f === 'insurer') setInsVal(inp.value.trim() || '기타 (직접 입력)', !!inp.value.trim()); save(); repaint(); });
     });
     panel.addEventListener('click', e => {
-      if (e.target.closest('#docInsBtn')) { $('#docInsBtn', panel).classList.remove('attn'); const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); return; }
+      if (e.target.closest('#docInsBtn')) { $('#docInsBtn', panel).classList.remove('attn'); const l = $('#docIns', panel), o = l.hidden; l.hidden = !o; $('#docInsBtn', panel).setAttribute('aria-expanded', String(o)); if (o) { $('#docInsQ', panel).value = ''; insFilter(); } return; }
       const ib = e.target.closest('#docIns button');
       if (ib) {
         $('#docIns', panel).hidden = true; $('#docInsBtn', panel).setAttribute('aria-expanded', 'false');
         const v = ib.dataset.ins;
-        if (v) { P.insurer = P.insurer === v ? '' : v; insOwn = false; }
-        else if (insOwn || (P.insurer && INS.indexOf(P.insurer) < 0)) { P.insurer = ''; insOwn = false; }
-        else { insOwn = true; P.insurer = ''; }
+        if (v) { askCov(v); return; }
+        else if (insOwn || (P.insurer && INS.indexOf(P.insurer) < 0)) { P.insurer = ''; P.insCov = ''; insOwn = false; }
+        else { insOwn = true; P.insurer = ''; P.insCov = ''; }
         save(); sync(); repaint();
         if (insOwn) $('#f_insurer', panel).focus();
         return;
@@ -717,7 +723,7 @@
   }
   /* 이번 건 정보만 비운다(회사·견인차·작업자는 남김). 구난동의서 등 같은 건의 다른 서류도 함께 비운다 */
   function clearCase() {
-    ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });
+    ALL.forEach(f => { if (!f.keep) P[f.k] = f.type === 'chk' ? [] : ''; });   // 담보(insCov)도 여기서 지워진다
     P.date = today(); insOwn = false; insWarned = false; save();
     if (window.TowBox && TowBox.editEnd) TowBox.editEnd();
     if (window.TowBox && TowBox.photos) TowBox.photos.delDoc('draft').then(() => { if (phui) phui.render(); }).catch(() => {});
@@ -725,6 +731,100 @@
     (window.TowDoc.hooks || []).forEach(f => { try { f(); } catch (e) {} });
   }
   /* 보험사 버튼 글자 — 고르기 전엔 파란 「선택하기」, 고른 뒤엔 연한 파랑에 이름 */
+  /* 보험사를 고르면 아래에서 담보 고르기 창이 올라온다 — 자차 / 대물 / 보험사만. 바깥을 누르면 아무것도 안 바꾸고 닫는다 */
+  let covEl = null;
+  function closeCov() { if (covEl) { covEl.hidden = true; document.documentElement.classList.remove('hx-open'); } }
+  function askCov(name) {
+    if (!covEl) {
+      covEl = document.createElement('div'); covEl.className = 'covs'; covEl.hidden = true;
+      covEl.setAttribute('role', 'dialog'); covEl.setAttribute('aria-modal', 'true'); covEl.setAttribute('aria-labelledby', 'covT');
+      covEl.innerHTML = '<div class="covc"><p id="covT" class="covt"></p><p class="covs2">어떤 건인가요? 계산서 보험사 칸에 같이 찍힙니다.</p><div class="covb"></div></div>';
+      document.body.appendChild(covEl);
+      covEl.addEventListener('click', e => {
+        const b = e.target.closest('[data-cov]'); if (!b) { if (e.target === covEl) closeCov(); return; }
+        P.insurer = covEl.dataset.name; P.insCov = b.dataset.cov; insOwn = false;
+        closeCov(); save(); sync(); repaint();
+      });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && covEl && !covEl.hidden) closeCov(); });
+    }
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    covEl.dataset.name = name;
+    $('#covT', covEl).textContent = name;
+    $('.covb', covEl).innerHTML = COV.concat(['']).map(c => '<button type="button" data-cov="' + c + '"' + (P.insurer === name && (P.insCov || '') === c ? ' class="on"' : '') + '><b>' + esc(c || name + '만') + '</b><small>계산서: ' + esc(c ? name + ' ' + c : name) + '</small></button>').join('');
+    covEl.hidden = false; document.documentElement.classList.add('hx-open');
+    const f = $('[data-cov]', covEl); if (f) f.focus();
+  }
+  function insFilter() {
+    const q = String(($('#docInsQ', panel) || {}).value || '').replace(/\s/g, '').toLowerCase();
+    let grp = null, any = false;
+    const fin = () => { if (grp) grp.hidden = !any; };
+    $$('#docIns > *', panel).forEach(el => {
+      if (el.classList.contains('dinsg')) { fin(); grp = el; any = false; return; }
+      if (el.tagName !== 'BUTTON' || !el.dataset.ins) return;
+      const hit = !q || el.dataset.ins.replace(/\s/g, '').toLowerCase().indexOf(q) >= 0;
+      el.hidden = !hit; if (hit) any = true;
+    });
+    fin();
+  }
+
+  /* 공급자 바로 불러오기 — 사업자를 둘 이상 쓰는 사람을 위해 공급자 칸 내용을 이름 붙여 저장해 두고, 동그란 버튼으로 바로 바꾼다 */
+  const SUPK = GROUPS.find(g => g.id === 'g4').f.map(a => a[0]), SLS = 'tc.suppliers';
+  const supList = () => { try { const a = JSON.parse(localStorage.getItem(SLS) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.name && x.v) : []; } catch (e) { return []; } };
+  const supSave = a => { try { localStorage.setItem(SLS, JSON.stringify(a)); } catch (e) {} };
+  const supSame = x => SUPK.every(k => String(x.v[k] || '') === String(P[k] || ''));
+  let supEdit = -1, supAdd = false, supT = 0, supLong = false;
+  function supPaint() {
+    const host = panel && $('#docSup', panel); if (!host) return;
+    const a = supList(), num = i => String.fromCharCode(0x2460 + i);   // ① ② ③ …
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    let h = '<div class="supc">' + a.map((x, i) => '<button type="button" class="supchip' + (supSame(x) ? ' on' : '') + '" data-sup="' + i + '" aria-pressed="' + supSame(x) + '">' + (i < 20 ? num(i) + ' ' : '') + esc(x.name) + '</button>').join('')
+      + '<button type="button" class="supchip add" data-supadd="1">＋ 추가</button></div>';
+    if (supAdd || supEdit >= 0) {
+      const cur = supEdit >= 0 ? a[supEdit].name : String(P.sName || '').trim();
+      h += '<div class="suped"><input id="docSupName" type="text" maxlength="12" placeholder="버튼에 보일 이름 (예: 경신)" value="' + esc(cur) + '" aria-label="공급자 버튼 이름">'
+        + '<button type="button" class="supok" data-supok="1">' + (supEdit >= 0 ? '이름 바꾸기' : '지금 칸 내용 저장') + '</button>'
+        + (supEdit >= 0 ? '<button type="button" class="supdel" data-supdel="1">지우기</button>' : '') + '<button type="button" class="supno" data-supno="1">취소</button></div>';
+    } else h += '<p class="hint">누르면 아래 공급자 칸이 저장해 둔 정보로 바로 바뀝니다. 「＋ 추가」는 지금 칸에 적힌 정보를 저장하고, 버튼을 길게 누르면 이름 바꾸기·지우기가 나옵니다.</p>';
+    host.innerHTML = h;
+  }
+  function supBind() {
+    const host = $('#docSup', panel);
+    host.addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-sup]'); if (!b) return;
+      supLong = false; clearTimeout(supT);
+      supT = setTimeout(() => { supLong = true; supEdit = +b.dataset.sup; supAdd = false; supPaint(); const n = $('#docSupName', panel); if (n) n.focus(); }, 600);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => host.addEventListener(t, () => clearTimeout(supT)));
+    host.addEventListener('contextmenu', e => { if (e.target.closest('[data-sup]')) e.preventDefault(); });
+    host.addEventListener('click', e => {
+      const a = supList();
+      const chip = e.target.closest('[data-sup]');
+      if (chip) {
+        if (supLong) { supLong = false; return; }
+        const x = a[+chip.dataset.sup]; if (!x) return;
+        SUPK.forEach(k => { P[k] = String(x.v[k] || ''); });
+        supEdit = -1; supAdd = false; save(); sync(); repaint(); supPaint();
+        A.toast('공급자를 「' + x.name + '」(으)로 바꿨습니다');
+        return;
+      }
+      if (e.target.closest('[data-supadd]')) {
+        if (!SUPK.some(k => String(P[k] || '').trim())) { A.toast('공급자 칸을 먼저 적어 주세요'); return; }
+        supAdd = true; supEdit = -1; supPaint(); const n = $('#docSupName', panel); if (n) n.focus(); return;
+      }
+      if (e.target.closest('[data-supno]')) { supAdd = false; supEdit = -1; supPaint(); return; }
+      if (e.target.closest('[data-supdel]')) {
+        const x = a[supEdit]; a.splice(supEdit, 1); supSave(a); supEdit = -1; supPaint(); if (x) A.toast('「' + x.name + '」 버튼을 지웠습니다'); return;
+      }
+      if (e.target.closest('[data-supok]')) {
+        const nm = String(($('#docSupName', panel) || {}).value || '').trim().slice(0, 12);
+        if (!nm) { A.toast('버튼 이름을 적어 주세요'); return; }
+        if (supEdit >= 0) { a[supEdit].name = nm; A.toast('이름을 바꿨습니다'); }
+        else { const v = {}; SUPK.forEach(k => { v[k] = String(P[k] || ''); }); a.push({ name: nm, v }); A.toast('「' + nm + '」(으)로 저장했습니다'); }
+        supSave(a); supAdd = false; supEdit = -1; supPaint();
+      }
+    });
+  }
+
   function setInsVal(text, on) {
     const iv = $('#docInsVal', panel); iv.textContent = text;
     iv.parentElement.classList.toggle('on', !!on);
@@ -748,8 +848,9 @@
     $$('[data-chk]', panel).forEach(box => $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(P[box.dataset.chk].indexOf(b.dataset.v) >= 0))));
     const own = insOwn || !!(P.insurer && INS.indexOf(P.insurer) < 0);   // 목록에 없는 이름이 들어 있으면 직접 입력으로 본다
     $$('#docIns button', panel).forEach(b => b.setAttribute('aria-selected', String(b.dataset.ins ? (!own && P.insurer === b.dataset.ins) : own)));
-    setInsVal(P.insurer || (own ? '기타 (직접 입력)' : '선택하기'), !!P.insurer);
+    setInsVal(insLine(P) || (own ? '기타 (직접 입력)' : '선택하기'), !!P.insurer);
     $('#docInsIn', panel).hidden = !own;
+    if (!supAdd && supEdit < 0) supPaint();
   }
   const fmtReg = raw => { const d = String(raw || '').replace(/\D/g, '').slice(0, 10), t = d.length > 5 ? d.slice(0, 3) + '-' + d.slice(3, 5) + '-' + d.slice(5) : d.length > 3 ? d.slice(0, 3) + '-' + d.slice(3) : d; return /-$/.test(raw) && (d.length === 3 || d.length === 5) ? t + '-' : t; };   // 사업자번호: 숫자만 쳐도 하이픈이 알아서 들어가고, 하이픈을 직접 쳐도 남는다
   /* 전화번호: 숫자만 적어 둔 것(01012345678 등)은 인쇄할 때 하이픈을 넣어 보여 준다. 이미 하이픈·공백이 있거나 모양을 모르면 그대로 둔다 */
@@ -811,7 +912,16 @@
     openSnap = snapP();
     $('#docClose', panel).focus();
   }
-  function hide() { panel.hidden = true; document.documentElement.classList.remove('doc-open'); }
+  /* 서류함에 저장한 뒤 이 화면을 나가면 다음 계산서는 새 건으로 시작한다 — 공급자 칸·견인차·작업자만 남기고, 계산 화면도 처음부터 */
+  let savedCase = false;
+  function newCase() {
+    savedCase = false;
+    clearCase();
+    if (A.reset) A.reset();
+    if (window.TowNav && TowNav.clean) TowNav.clean();
+    openSnap = snapP();
+  }
+  function hide() { panel.hidden = true; document.documentElement.classList.remove('doc-open'); closeCov(); if (savedCase) newCase(); }
   function close() {
     if (!leaving && dirty()) { askLeave(); return; }
     if (history.state && history.state.doc) history.back(); else hide();
@@ -833,7 +943,7 @@
           : await deliver(bill, name + '.png');
         if (r === 'saved') A.toast((ph.length ? '스캔본과 사진 ' + ph.length + '장을 저장했습니다' : '스캔본 이미지를 저장했습니다') + (whyNot ? ' — ' + whyNot : ''));
         if (r !== 'cancel') stat('share');
-        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); if (r === 'shared') await TowBox.markSent(TowBox.lastId()); }
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); savedCase = true; if (phui) phui.render(); if (r === 'shared') await TowBox.markSent(TowBox.lastId()); }
       } else {
         const bill = await billFor();
         let src = bill;
@@ -844,7 +954,7 @@
         const r = await deliver(pdf, name + '.pdf');
         if (r === 'saved') A.toast('PDF를 저장했습니다');
         if (r !== 'cancel') stat('pdf');
-        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); if (phui) phui.render(); if (r === 'shared') await TowBox.markSent(TowBox.lastId()); }
+        if (r !== 'cancel' && window.TowBox) { await TowBox.saveBill(cv); openSnap = snapP(); savedCase = true; if (phui) phui.render(); if (r === 'shared') await TowBox.markSent(TowBox.lastId()); }
       }
     } catch (e) { A.toast('만들지 못했습니다. 다시 눌러 주세요'); }
   }
@@ -857,7 +967,7 @@
     if (phui) phui.render();
     A.toast(ok ? '서류함에 저장했습니다' : '저장할 내용이 없어요. 차량번호나 금액을 먼저 넣어 주세요');
     if (!ok) return;
-    openSnap = snapP();   // 저장했으니 지금 상태가 기준 — 나갈 때 다시 묻지 않는다
+    newCase();   // 저장했으니 다음 계산서는 새 건으로(공급자 칸만 남긴다) — 나갈 때 다시 묻지 않는다
     // 저장했으면 처음(홈) 화면으로 — 계산 화면에서 열었으면 서류 화면과 계산 화면을 함께 닫는다
     const fromCalc = window.TowNav && TowNav.view() === 'calc';
     if (fromCalc && history.state && history.state.doc) history.go(-2); else close();
@@ -906,7 +1016,7 @@
     img.src = url;
     if (a4) imgR.src = urlR;
     stat('print');
-    if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
+    if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); savedCase = true; }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
   window.TowDoc = { INS, open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { fmtTel, showReg, pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
