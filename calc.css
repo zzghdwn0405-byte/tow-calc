@@ -1178,3 +1178,10 @@ html[data-view="home"]:not(#x) .hwx.warn .hwbody{background:var(--h-card);color:
 .bxamt small.sent{background:var(--wash);color:var(--ink2)}
 html[data-view] .docpanel .bxamt small.sent{background:var(--wash);color:var(--ink2)}
 .bxsent{margin:-2px 0 10px;font-size:13.5px;font-weight:700;color:var(--ink2)}
+
+/* 고속도로 작업 — 직접 적는 칸(빨간 테두리로 눈에 띄게) */
+.hwbox{display:block;padding:14px 0}
+.hwbox textarea{display:block;width:100%;box-sizing:border-box;min-height:72px;resize:none;padding:10px 14px;border:2px solid #E5484D;border-radius:12px;background:rgba(229,72,77,.08);font-family:inherit;font-size:16px;font-weight:600;line-height:1.45;letter-spacing:-.02em;color:var(--ink)}
+.hwbox textarea::placeholder{color:#E5484D;opacity:1;font-weight:600;font-size:14.5px;letter-spacing:-.04em}
+.hwbox textarea:focus{outline:3px solid rgba(229,72,77,.35);outline-offset:1px}
+.hwrow.on .hwbox textarea{background:transparent}

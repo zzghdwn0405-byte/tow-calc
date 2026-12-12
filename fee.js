@@ -63,7 +63,7 @@
     { id: 'explo',   rate: 200, label: '화약류',              desc: '화약류를 적재한 상태인 경우만', hazard: true },
     { id: 'radio',   rate: 300, label: '방사선 물질',         desc: '방사선 물질을 적재한 상태인 경우만', hazard: true },
     { id: 'full12',  rate: 30,  label: '12톤 이상 화물차 만재', desc: '최대적재량의 30% 이상 적재(계량 증빙 시)', noWithHazard: true },
-    { id: 'highway', rate: 10,  label: '고속도로 본선구간 작업', desc: '고속도로 본선구간에서 작업한 경우', ui: '고속도로 작업', uiDesc: '고속도로 차로·갓길에서 작업한 경우 (휴게소·영업소 안은 제외)' }
+    { id: 'highway', rate: 10,  label: '고속도로 작업', desc: '고속도로에서 작업한 경우 (작업 내용은 직접 작성)' }
   ];
 
   const round100 = x => Math.floor(x / 100 + 0.5) * 100;     // 10원 단위 4사5입 → 100원 단위
@@ -191,7 +191,8 @@
           if (s.noWithHazard && hazard) return;
           const amt = round100(surchargeBase * s.rate / 100);
           rateSum += s.rate;
-          add('s_' + s.id, `할증 · ${s.label}`, `${s.rate}% × ${won(surchargeBase)}`, amt, 'surcharge');
+          const hw = s.id === 'highway' ? String(inp.hwText || '').trim() : '';   // 고속도로 작업은 사용자가 적은 내용을 그대로 줄 이름으로 쓴다
+          add('s_' + s.id, `할증 · ${hw || s.label}`, `${s.rate}% × ${won(surchargeBase)}`, amt, 'surcharge');
         });
         if (sel.full12 && hazard) notes.push('위험물류 적재 할증과 12톤 이상 만재 할증은 중복 가산하지 않아 만재 할증은 뺐습니다.');
         if (rateSum) notes.push(`할증은 견인운임·하체작업비·안전조치비 합계(${won(surchargeBase)})에만 붙고, 견인·구난장비사용료에는 붙지 않습니다.`);

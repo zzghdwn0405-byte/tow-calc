@@ -76,7 +76,7 @@
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, wxNote: '', ferry: '', toll: '', other: '', ov: {},
+    surcharge: {}, wxNote: '', hwText: '', ferry: '', toll: '', other: '', ov: {},
     multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' }
   };
   let editAmt = false;
@@ -84,7 +84,7 @@
     passenger: true, tier: 1, mode: 'tow', km: '',
     lower: false, safety: false, flare: false, dolly: false,
     crane: false, craneHours: 4, chem: false, winch: false, storage: false, storageDays: 1,
-    surcharge: {}, wxNote: '', ferry: '', toll: '', other: '', ov: {},
+    surcharge: {}, wxNote: '', hwText: '', ferry: '', toll: '', other: '', ov: {},
     multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' }
   }));
 
@@ -139,7 +139,10 @@
     $('#extras').innerHTML = EXTRAS.map(e => toggleRow(e.k, e.label, e.sub,
       e.sub2 === 'hours' ? stepperHtml('craneHours', 1, '시간', '총 작업 시간 (기본 4시간 포함)')
         : e.sub2 === 'days' ? stepperHtml('storageDays', 1, '일', '보관 일수 (72시간 초과분, 24시간 = 1일)') : '')).join('') + multiHtml();
-    const row = s => toggleRow('s:' + s.id, s.ui || s.label, s.uiDesc || s.desc);   // 화면에는 쉬운 이름(ui), 계산서·동의서 출력에는 고시 원문(label)
+    /* 고속도로 작업 — 체크 대신 직접 적는 칸. 적으면 10% 할증이 붙고, 적은 내용이 계산서에 그대로 찍힌다 */
+    const hwRow = s => `<div class="tgrow hwrow" data-row="s:${s.id}"><input type="checkbox" data-t="s:${s.id}" hidden tabindex="-1" aria-hidden="true">
+      <label class="hwbox"><textarea id="hwText" rows="2" maxlength="60" aria-label="고속도로 작업 내용" placeholder="고속도로 작업 시 여기를 눌러 직접 작성하세요&#10;(예시: 자동차전용도로)"></textarea></label></div>`;
+    const row = s => s.id === 'highway' ? hwRow(s) : toggleRow('s:' + s.id, s.ui || s.label, s.uiDesc || s.desc);
     $('#surs').innerHTML = F.SURCHARGES.filter(s => !s.hazard).map(row).join('')
       + `<details class="rare" id="rareSur"><summary>그 밖의 할증 <small>위험물·화약류·방사선</small><em id="rareCnt"></em></summary>${F.SURCHARGES.filter(s => s.hazard).map(row).join('')}</details>`;
     $$('#surs [data-price]').forEach(p => {
@@ -165,7 +168,7 @@
       lower: S.lower, safety: S.safety, flare: S.flare, dolly: S.dolly,
       crane: S.crane, craneHours: S.craneHours, chem: S.crane && S.chem, winch: S.winch,
       storage: S.storage, storageDays: S.storageDays,
-      surcharge: S.surcharge, ferry: S.ferry, toll: S.toll, other: S.other,
+      surcharge: S.surcharge, hwText: S.hwText, ferry: S.ferry, toll: S.toll, other: S.other,
       multi: S.multi
     };
   }
@@ -246,6 +249,9 @@
       $('.msub .lbl.mlb').classList.toggle('need', !M.reason);
     }
     $('[data-hint="storageDays"]').textContent = `1일 ${won(F.EXTRA.storage[I()])} · 최대 ${won(F.STORAGE_MAX)}`;
+    if (sel.highway && !String(S.hwText || '').trim()) S.hwText = '고속도로 작업';   // 예전에 체크로 저장한 서류
+    if (!sel.highway && String(S.hwText || '').trim()) sel.highway = true;
+    { const t = $('#hwText'); if (t && document.activeElement !== t) t.value = S.hwText || ''; }
     F.SURCHARGES.forEach(s => {
       const row = $(`[data-row="s:${s.id}"]`);
       const cb = $(`[data-t="s:${s.id}"]`);
@@ -323,6 +329,7 @@
     $('#kmRange').addEventListener('input', e => { baseChanged(); const n = +e.target.value; S.km = n ? String(n) : ''; $('#km').value = S.km; update(); });
     $('#kmType').addEventListener('click', () => { const k = $('#km'); k.focus(); try { k.select(); } catch (e) {} });
     $('#craneHours').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.craneHours = +v || 4; update2(); });
+    $('#hwText').addEventListener('input', e => { S.hwText = e.target.value.replace(/\s*\n\s*/g, ' ').slice(0, 60); S.surcharge.highway = !!S.hwText.trim(); update(); });
     $('#wxNote').addEventListener('input', e => { S.wxNote = e.target.value.slice(0, 160); S.wxNoteTouched = true; update(); });
     $('#multiText').addEventListener('input', e => { S.multi.reasonText = e.target.value.slice(0, 40); update(); });
     $('#storageDays').addEventListener('input', e => { const v = cleanInt(e.target.value, 3); e.target.value = v; S.storageDays = +v || 1; update2(); });

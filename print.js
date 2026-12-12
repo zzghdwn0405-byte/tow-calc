@@ -290,7 +290,7 @@
       const other = M.r.lines.some(l => l.kind === 'surcharge' && !/야간|휴일/.test(l.label));
       nm(yy, 84, other ? '할증' : '야간·휴일 할증', other ? (M.rateSum ? '(' + M.rateSum + '%)' : '') : '(30%)'); const m = yy + 42;
       const w = chip(dx, m, '할증 적용', M.surAmt > 0);
-      kvt(dx + w + 18, m, '항목', M.surNames.length ? M.surNames.join(', ') + (M.rateSum ? ' · 합계 ' + M.rateSum + '%' : '') : '', mx, { size: 28 });
+      kvt(dx + w + 18, m, '항목', M.surNames.length ? M.surNames.join(', ') : '', mx, { size: 28 });
       amt(yy, 84, M.surAmt); note(yy, 84, '운임·하체·안전 합계 기준');
     });
     sub('소계 ①', M.sub1);

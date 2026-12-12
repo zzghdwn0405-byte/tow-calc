@@ -212,6 +212,8 @@
       surcharge: {}, wxNote: '', ferry: has('도선료') ? by['도선료'] : '', toll: has('통행료') ? by['통행료'] : '', other: has('기타 실비') ? by['기타 실비'] : '', ov: {},
       multi: { on: false, n: 1, rigs: ['crane', 'crane', 'crane'], reason: '', reasonText: '' } };
     F.SURCHARGES.forEach(s => { if (has('할증 · ' + s.label)) base.surcharge[s.id] = true; });
+    { const known = F.SURCHARGES.map(s => '할증 · ' + s.label), hw = nm.find(k => k.indexOf('할증 · ') === 0 && known.indexOf(k) < 0);   // 고속도로 작업(직접 적은 내용)
+      if (hw) { base.surcharge.highway = true; base.hwText = hw === '할증 · 고속도로 본선구간 작업' ? '고속도로 작업' : hw.slice(5); } }
     const xs = nm.filter(k => /\(추가 렉카 \d\)$/.test(k));
     if (xs.length) { base.multi.on = true; base.multi.n = Math.min(3, xs.length); xs.forEach(k => { const n = +k.slice(-2, -1); base.multi.rigs[n - 1] = k.indexOf('윈치') === 0 ? 'winch' : 'crane'; }); base.multi.reason = 'other'; base.multi.reasonText = '이전 서류(사유 확인)'; }
     const cands = [];   // [passenger, tier, km]
