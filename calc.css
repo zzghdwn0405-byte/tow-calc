@@ -1216,3 +1216,8 @@ html[data-theme="dark"] .supchip.on{color:#8AB8FF}
 .suped button{min-height:44px;padding:0 14px;border-radius:12px;border:0;font:inherit;font-size:15px;font-weight:700;background:var(--wash);color:var(--ink)}
 .suped .supok{background:#3182F6;color:#fff}
 .suped .supdel{color:#E5484D}
+
+/* 수정 화면 보험사 칸 — 버튼 + 목록 */
+.editins .eibtn{flex:1 1 9em;min-width:0;min-height:44px;margin-left:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-radius:999px;padding:0 14px;background:var(--h-tint,#EAF2FE);color:var(--h-bt,#1B64DA);font:inherit;font-size:15px;font-weight:800;text-align:left}
+.editins .eibtn svg{flex:none;width:18px;height:18px}
+.editins .eilist{flex:1 1 100%;border-radius:12px;max-height:60vh;overflow:auto}

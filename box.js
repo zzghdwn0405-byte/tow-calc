@@ -183,27 +183,55 @@
   const INS_FB = ['현대해상', 'DB손해보험', '삼성화재', 'KB손해보험', '메리츠화재', '한화손해보험', '롯데손해보험', '흥국화재', '하나손해보험'];
   function editRow() {
     let r = document.getElementById('editIns');
+    editDock();
     if (!editId) { if (r) r.remove(); return; }
     const f = document.getElementById('form'); if (!f) return;
     const INS = (D && D.INS) || INS_FB, cur0 = String(D.P.insurer || '');
     const own = !!cur0 && INS.indexOf(cur0) < 0;
+    /* 보험사 칸은 계산서 화면과 같은 「버튼 + 목록」 — 이미 고른 보험사를 다시 눌러도 자차/대물 창이 다시 뜬다 */
     if (!r) {
       r = document.createElement('div'); r.id = 'editIns'; r.className = 'editins';
-      r.innerHTML = '<label class="eil" for="editInsSel">보험사</label><select id="editInsSel" aria-label="보험사"></select><input id="editInsIn" type="text" placeholder="보험사 이름 직접 입력" autocomplete="off" hidden>';
+      const li = n => '<button type="button" role="option" data-ins="' + esc(n) + '">' + esc(n) + '<i>✓</i></button>';
+      r.innerHTML = '<span class="eil" id="editInsL">보험사</span><button type="button" class="eibtn" id="editInsBtn" aria-expanded="false" aria-controls="editInsList" aria-labelledby="editInsL editInsVal"><b id="editInsVal"></b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>'
+        + '<div class="dinslist eilist" id="editInsList" role="listbox" aria-label="보험사" hidden>'
+        + (D.INS_CO ? '<p class="dinsg">손해보험사</p>' + D.INS_CO.map(li).join('') + '<p class="dinsg">공제조합</p>' + D.INS_GJ.map(li).join('') : INS.map(li).join(''))
+        + '<button type="button" role="option" data-ins="">기타 (직접 입력)<i>✓</i></button></div>'
+        + '<input id="editInsIn" type="text" placeholder="보험사 이름 직접 입력" autocomplete="off" hidden>';
       f.insertBefore(r, f.firstChild);
-      const sel = r.querySelector('select'), inp = r.querySelector('input');
-      const put = v => { if (v !== D.P.insurer) D.P.insCov = ''; D.P.insurer = v; D.save(); };
-      sel.addEventListener('change', () => {
-        if (sel.value === '__own') { inp.hidden = false; inp.focus(); put(inp.value.trim()); }
-        else if (sel.value && D.askCov) { inp.hidden = true; D.askCov(sel.value, () => editRow()); }   // 계산서 화면과 같은 「자차 / 대물 / ○○만」 창 — 닫히면 칸을 다시 그린다
-        else { inp.hidden = true; put(sel.value); }
+      const list = r.querySelector('#editInsList'), btn = r.querySelector('#editInsBtn'), inp = r.querySelector('#editInsIn');
+      btn.addEventListener('click', () => { const o = list.hidden; list.hidden = !o; btn.setAttribute('aria-expanded', String(o)); });
+      list.addEventListener('click', e => {
+        const b = e.target.closest('[data-ins]'); if (!b) return;
+        list.hidden = true; btn.setAttribute('aria-expanded', 'false');
+        const v = b.dataset.ins;
+        if (v && D.askCov) { inp.hidden = true; D.askCov(v, () => editRow()); return; }   // 계산서 화면과 같은 「자차 / 대물 / ○○만」 창 — 닫히면 칸을 다시 그린다
+        D.P.insurer = ''; D.P.insCov = ''; D.save(); inp.value = ''; inp.hidden = false; inp.focus(); editRow(true);
       });
-      inp.addEventListener('input', () => put(inp.value.trim()));
+      inp.addEventListener('input', () => { D.P.insurer = inp.value.trim(); D.P.insCov = ''; D.save(); editRow(true); });
     }
-    const sel = r.querySelector('select'), inp = r.querySelector('input');
-    const cov = D.insLine ? D.insLine() : cur0, opt = n => '<option value="' + esc(n) + '">' + esc(n === cur0 && cov ? cov : n) + '</option>';   // 고른 보험사는 「현대해상 자차」처럼 보여 준다
-    sel.innerHTML = '<option value="">선택하기</option>' + (D.INS_CO ? '<optgroup label="손해보험사">' + D.INS_CO.map(opt).join('') + '</optgroup><optgroup label="공제조합">' + D.INS_GJ.map(opt).join('') + '</optgroup>' : INS.map(opt).join('')) + '<option value="__own">기타 (직접 입력)</option>';
-    sel.value = own ? '__own' : cur0; inp.hidden = !own; if (own) inp.value = cur0;
+    const inp = r.querySelector('#editInsIn'), cov = D.insLine ? D.insLine() : cur0;
+    const ownNow = own || (!inp.hidden && !cur0);
+    r.querySelector('#editInsVal').textContent = cov || (ownNow ? '기타 (직접 입력)' : '선택하기');
+    r.querySelectorAll('#editInsList [data-ins]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.ins ? b.dataset.ins === cur0 : ownNow)));
+    if (arguments[0] !== true) { inp.hidden = !own; if (own) inp.value = cur0; }
+  }
+  /* 서류함 「수정」으로 들어온 계산 화면에서는 아래 버튼이 「저장」 — 서류함의 그 서류에 바로 저장하고 홈으로 */
+  let dockOrig = null;
+  function editDock() {
+    const b = document.getElementById('docBtn'); if (!b) return;
+    if (!dockOrig) {
+      dockOrig = [b.querySelector('b').textContent, b.querySelector('small').textContent];
+      b.addEventListener('click', e => {
+        if (!(editId && editType === 'bill')) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        if (b.disabled || !D.saveCase) return;
+        b.disabled = true;
+        Promise.resolve(D.saveCase()).then(ok => { b.disabled = false; if (ok && window.TowNav) TowNav.go('home'); }, () => { b.disabled = false; });
+      }, true);
+    }
+    const on = !!(editId && editType === 'bill');
+    b.querySelector('b').textContent = on ? '저장' : dockOrig[0];
+    b.querySelector('small').textContent = on ? '서류함의 이 서류에 바로 저장' : dockOrig[1];
   }
   /* 입력 내용을 같이 저장하기 전에 만든 옛 서류 — 줄 이름·금액으로 톤급·거리·작업·할증을 거꾸로 맞춰 본다. 맞추지 못한 금액은 직접 수정한 값으로 둔다 */
   function rebuild(m) {
@@ -255,7 +283,7 @@
       editRow();
       const hint = m.type === 'consent'
         ? (snap.exact ? '서류를 불러왔습니다. 고친 뒤 「구난동의서」에서 서명을 다시 받으세요' : '이전에 저장한 서류라 거리 등은 비슷하게 채웠어요. 확인하고 고친 뒤 서명을 다시 받으세요')
-        : (snap.exact ? '서류를 불러왔습니다. 고친 뒤 「계산서 만들기」에서 저장하세요' : '이전에 저장한 서류라 거리 등은 비슷하게 채웠어요. 확인하고 고쳐 주세요');
+        : (snap.exact ? '서류를 불러왔습니다. 고친 뒤 아래 「저장」을 누르세요' : '이전에 저장한 서류라 거리 등은 비슷하게 채웠어요. 확인하고 고쳐 주세요');
       A.toast(hint);
       if (opt && opt.ins && m.type === 'bill' && window.TowDoc) setTimeout(() => { TowDoc.open(); setTimeout(() => { const b = document.getElementById('docInsBtn'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }, 250); }, 500);
     }, n ? 250 : 0);
