@@ -192,15 +192,17 @@
       r.innerHTML = '<label class="eil" for="editInsSel">보험사</label><select id="editInsSel" aria-label="보험사"></select><input id="editInsIn" type="text" placeholder="보험사 이름 직접 입력" autocomplete="off" hidden>';
       f.insertBefore(r, f.firstChild);
       const sel = r.querySelector('select'), inp = r.querySelector('input');
-      const put = v => { if (v !== D.P.insurer) D.P.insCov = ''; D.P.insurer = v; D.save(); };   // 보험사를 바꾸면 담보는 계산서 화면에서 다시 고른다
+      const put = v => { if (v !== D.P.insurer) D.P.insCov = ''; D.P.insurer = v; D.save(); };
       sel.addEventListener('change', () => {
         if (sel.value === '__own') { inp.hidden = false; inp.focus(); put(inp.value.trim()); }
+        else if (sel.value && D.askCov) { inp.hidden = true; D.askCov(sel.value, () => editRow()); }   // 계산서 화면과 같은 「자차 / 대물 / ○○만」 창 — 닫히면 칸을 다시 그린다
         else { inp.hidden = true; put(sel.value); }
       });
       inp.addEventListener('input', () => put(inp.value.trim()));
     }
     const sel = r.querySelector('select'), inp = r.querySelector('input');
-    sel.innerHTML = '<option value="">선택하기</option>' + INS.map(n => '<option value="' + esc(n) + '">' + esc(n) + '</option>').join('') + '<option value="__own">기타 (직접 입력)</option>';
+    const cov = D.insLine ? D.insLine() : cur0, opt = n => '<option value="' + esc(n) + '">' + esc(n === cur0 && cov ? cov : n) + '</option>';   // 고른 보험사는 「현대해상 자차」처럼 보여 준다
+    sel.innerHTML = '<option value="">선택하기</option>' + (D.INS_CO ? '<optgroup label="손해보험사">' + D.INS_CO.map(opt).join('') + '</optgroup><optgroup label="공제조합">' + D.INS_GJ.map(opt).join('') + '</optgroup>' : INS.map(opt).join('')) + '<option value="__own">기타 (직접 입력)</option>';
     sel.value = own ? '__own' : cur0; inp.hidden = !own; if (own) inp.value = cur0;
   }
   /* 입력 내용을 같이 저장하기 전에 만든 옛 서류 — 줄 이름·금액으로 톤급·거리·작업·할증을 거꾸로 맞춰 본다. 맞추지 못한 금액은 직접 수정한 값으로 둔다 */
@@ -243,12 +245,13 @@
     D.clearCase();   // 지금 작성 중이던 이번 건 내용은 비우고(회사·견인차 정보는 그대로) 이 서류 내용으로 채운다
     Object.keys(snap.P).forEach(k => { if (k in D.P && D.P[k] !== undefined) D.P[k] = snap.P[k]; });
     D.save(); A.load(snap.S);
+    if (window.TowNav && TowNav.clean) TowNav.clean();   // 불러온 내용이 기준 — 계산 화면 나가기 확인창이 잘못 뜨지 않게
     editId = m.id; editTs = m.ts; editType = m.type;
     if (m.type === 'consent' && window.TowConsent && TowConsent.state) { TowConsent.state.custName = m.name || ''; TowConsent.state.role = m.role || '소유자'; }   // 성명·관계는 채워 두고 서명만 새로 받는다
     const n = (history.state && history.state.bx) || 0;
     if (n) history.go(-n); else { hideView(); hide(); }
     setTimeout(() => {
-      if (window.TowNav) TowNav.go('calc');
+      if (window.TowNav) { TowNav.go('calc'); if (TowNav.clean) TowNav.clean(); }
       editRow();
       const hint = m.type === 'consent'
         ? (snap.exact ? '서류를 불러왔습니다. 고친 뒤 「구난동의서」에서 서명을 다시 받으세요' : '이전에 저장한 서류라 거리 등은 비슷하게 채웠어요. 확인하고 고친 뒤 서명을 다시 받으세요')

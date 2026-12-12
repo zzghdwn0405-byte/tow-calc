@@ -732,9 +732,10 @@
   }
   /* 보험사 버튼 글자 — 고르기 전엔 파란 「선택하기」, 고른 뒤엔 연한 파랑에 이름 */
   /* 보험사를 고르면 아래에서 담보 고르기 창이 올라온다 — 자차 / 대물 / 보험사만. 바깥을 누르면 아무것도 안 바꾸고 닫는다 */
-  let covEl = null;
-  function closeCov() { if (covEl) { covEl.hidden = true; document.documentElement.classList.remove('hx-open'); } }
-  function askCov(name) {
+  let covEl = null, covDone = null;
+  function closeCov() { if (covEl && !covEl.hidden) { covEl.hidden = true; document.documentElement.classList.remove('hx-open'); const f = covDone; covDone = null; if (f) f(); } }
+  function askCov(name, done) {
+    covDone = done || null;
     if (!covEl) {
       covEl = document.createElement('div'); covEl.className = 'covs'; covEl.hidden = true;
       covEl.setAttribute('role', 'dialog'); covEl.setAttribute('aria-modal', 'true'); covEl.setAttribute('aria-labelledby', 'covT');
@@ -743,7 +744,8 @@
       covEl.addEventListener('click', e => {
         const b = e.target.closest('[data-cov]'); if (!b) { if (e.target === covEl) closeCov(); return; }
         P.insurer = covEl.dataset.name; P.insCov = b.dataset.cov; insOwn = false;
-        closeCov(); save(); sync(); repaint();
+        save(); if (panel) { sync(); repaint(); }
+        closeCov();
       });
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && covEl && !covEl.hidden) closeCov(); });
     }
@@ -1032,7 +1034,7 @@
     if (window.TowBox) { TowBox.saveBill(cv); openSnap = snapP(); savedCase = true; }   // 서류함에는 계산서만 저장(인쇄 화면이 뜬 뒤에)
   }
 
-  window.TowDoc = { INS, saveCase, newCase: () => newCase(), open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { fmtTel, showReg, pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
+  window.TowDoc = { INS, INS_CO, INS_GJ, askCov, insLine: () => insLine(P), saveCase, newCase: () => newCase(), open, close, draw, drawBasis, drawSheet, model, P, save, clearCase, scan, hooks: [], util: { fmtTel, showReg, pdfFromJpeg, deliver, deliverMany, fonts, toBlob, today, FONT, W, H, K } };
   const btn = $('#docBtn');
   if (btn) btn.addEventListener('click', open);
 })();

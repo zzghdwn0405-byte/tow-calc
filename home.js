@@ -9,7 +9,7 @@
 
   /* 계산 화면에서 나갈 때 — 들어온 뒤 바꾼 것이 있으면 저장하고 나갈지 묻는다(입력은 바로바로 저장되므로 「저장 안 하고 나가기」는 들어올 때 상태로 되돌린다) */
   let calcSnap = '', calcLeaving = false, cd = null;
-  const calcNow = () => { try { return JSON.stringify(A.state); } catch (e) { return ''; } };
+  const calcNow = () => { try { return JSON.stringify([A.state, D && D.P]); } catch (e) { return ''; } };   // 계산 칸과 계산서 칸(보험사 등) 둘 다 본다
   const calcDirty = () => cur === 'calc' && !calcLeaving && calcSnap !== '' && calcNow() !== calcSnap;
   function closeCalcAsk() { if (cd) { cd.hidden = true; document.documentElement.classList.remove('hx-open'); } }
   function leaveCalc() { closeCalcAsk(); calcLeaving = true; go('home'); }
