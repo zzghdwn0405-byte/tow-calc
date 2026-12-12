@@ -25,7 +25,7 @@
   'use strict';
   if (window.__tcFramed) return;   // 큰 창 바깥 쪽 — 앱은 안쪽 틀에서 돈다
   const F = window.TowFee;
-  const APP_VERSION = 'v12';   // sw.js 캐시 이름(tow-calc-vN)·index.html 의 app-ver 와 항상 같이 올린다
+  const APP_VERSION = 'v13';   // sw.js 캐시 이름(tow-calc-vN)·index.html 의 app-ver 와 항상 같이 올린다
   /* 옛 화면 자동 해제 — 첫 화면(index.html)만 옛 캐시에 묶여 새 코드와 안 맞으면(app-ver 가 다르면) 이 앱의 저장된 캐시와 서비스워커를
      지우고 딱 한 번만 새로고침한다. 온라인일 때만 하고, 서류·내 정보(localStorage·IndexedDB)는 건드리지 않는다. */
   try {
